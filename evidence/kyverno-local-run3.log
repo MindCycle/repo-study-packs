@@ -1,0 +1,12 @@
+Cloning https://github.com/kyverno/kyverno into ~/.cache/rsp/repos/kyverno-local-dbd8a791fe9a (read-only, nothing is run)...
+Reading the repository...
+Planning the flow...
+Step 1: 1. API Request Interception
+Step 2: 2. Webhook Server Receives Request
+Step 3: 3. Identify Resource and Action
+Step 4: 4. Load Applicable Policies
+Step 6: 6. Policy Evaluation (CEL)
+Not enough passed the checks: only 5 steps passed the checks, need 6
+  - step 5 (5. Context Preparation for CEL): no readable files among []
+  - step 7 (7. Return Decision to API Server): no readable files among []
+exit 2

@@ -77,7 +77,8 @@ class StageChat:
         self.calls.append(messages)
         last = messages[-1]["content"]
         if last.startswith("TASK: plan"):
-            return json.dumps(self.plan_reply)
+            reply = self.plan_reply.pop(0) if isinstance(self.plan_reply, list) else self.plan_reply
+            return json.dumps(reply)
         if last.startswith("TASK: step"):
             return json.dumps(
                 {
@@ -175,3 +176,14 @@ def test_unreadable_step_reports_the_names(repo):
     chat = StageChat(plan(bad_file=True), {"cards": [card(i) for i in range(12)], "explain": EXPLAIN})
     _, report = make_pack(repo, META, chat, log=lambda *_: None)
     assert any("../secret.txt" in f for f in report["failures"])
+
+
+def test_plan_retried_when_steps_name_no_real_files(repo):
+    first = plan(n_steps=7)
+    first["steps"][2]["files"] = []
+    first["steps"][4]["files"] = ["does/not/exist.go"]
+    chat = StageChat([first, plan(n_steps=7)], {"cards": [card(i) for i in range(12)], "explain": EXPLAIN})
+    pack, _ = make_pack(repo, META, chat, log=lambda *_: None)
+    assert len(pack["steps"]) == 7
+    retry = [m["content"] for call in chat.calls for m in call if m["content"].startswith("TASK: plan again")]
+    assert retry and "step 3" in retry[0] and "step 5" in retry[0]

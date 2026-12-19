@@ -56,6 +56,18 @@ def _plan_errors(plan: Any) -> list[str]:
     return errs
 
 
+def _plan_file_errors(plan: dict, root: Path) -> list[str]:
+    """Ask again when too few steps name files that exist; name the steps that don't."""
+    steps = plan["steps"][: LIMITS["steps_max"]]
+    missing = [i for i, s in enumerate(steps) if not isinstance(s, dict) or not _readable(root, s.get("files"))]
+    if len(steps) - len(missing) >= LIMITS["steps_min"]:
+        return []
+    return [
+        f"step {i + 1} names no file that exists; give real paths from the file summary (directory + file name)"
+        for i in missing
+    ]
+
+
 def _normalise_plan(plan: dict) -> tuple[list[list], list[list], list[dict]]:
     ids: dict[str, str] = {}
     nodes: list[list] = []
@@ -135,7 +147,7 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
     log("Planning the flow...")
     msgs = [system, {"role": "user", "content": prompts.plan_prompt(name, brief)}]
     plan = ask_json(chat, msgs)
-    if errs := _plan_errors(plan):
+    if errs := _plan_errors(plan) or _plan_file_errors(plan, root):
         report["failures"] += [f"plan: {e}" for e in errs]
         msgs += [
             {"role": "assistant", "content": str(plan)[:4000]},
