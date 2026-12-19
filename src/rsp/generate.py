@@ -154,6 +154,14 @@ def _clean_card(card: dict) -> dict:
     return {"t": "f", "q": card["q"], "b": card["b"], "f": card["f"]}
 
 
+def _ask(chat: ChatLike, msgs: list[dict], **kw: Any) -> Any:
+    """ask_json, but a reply that is still not JSON after its retry gives None instead of an exception."""
+    try:
+        return ask_json(chat, msgs, **kw)
+    except ValueError:
+        return None
+
+
 def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] = print) -> tuple[dict, dict]:
     root = Path(root)
     name = meta["name"]
@@ -164,14 +172,14 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
     brief = build_brief(root).text()
     log("Planning the flow...")
     msgs = [system, {"role": "user", "content": prompts.plan_prompt(name, brief)}]
-    plan = ask_json(chat, msgs)
+    plan = _ask(chat, msgs)
     if errs := _plan_errors(plan) or _plan_file_errors(plan, root):
         report["failures"] += [f"plan: {e}" for e in errs]
         msgs += [
             {"role": "assistant", "content": str(plan)[:4000]},
             {"role": "user", "content": prompts.plan_again(errs)},
         ]
-        plan = ask_json(chat, msgs)
+        plan = _ask(chat, msgs)
         if errs := _plan_errors(plan):
             raise PackTooThin("the model could not plan the flow: " + "; ".join(errs), report)
     nodes, edges, planned = _normalise_plan(plan)
@@ -196,14 +204,19 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
         text = "\n\n".join(chunks)[:STEP_BUDGET]
         log(f"Step {i + 1}: {title}")
         smsgs = [system, {"role": "user", "content": prompts.step_prompt(name, title, files, text)}]
-        reply = ask_json(chat, smsgs)
+        reply = _ask(chat, smsgs)
+        if reply is None:
+            report["steps_dropped"] += 1
+            report["failures"].append(f"step {i + 1} ({title}): the reply was not JSON")
+            continue
         if errs := _step_errors(reply, root, files):
             smsgs += [
                 {"role": "assistant", "content": str(reply)[:4000]},
                 {"role": "user", "content": prompts.step_again(errs)},
             ]
-            reply = ask_json(chat, smsgs)
-            if errs := _step_errors(reply, root, files):
+            reply = _ask(chat, smsgs)
+            if reply is None or (errs := _step_errors(reply, root, files)):
+                errs = errs if reply is not None else ["the reply was not JSON"]
                 report["steps_dropped"] += 1
                 report["failures"].append(f"step {i + 1} ({title}): " + "; ".join(errs))
                 continue
@@ -223,7 +236,9 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
         system,
         {"role": "user", "content": prompts.cards_prompt(name, notes, "\n\n".join(excerpts_seen)[:CARDS_BUDGET])},
     ]
-    reply = ask_json(chat, cmsgs, max_tokens=6000)
+    reply = _ask(chat, cmsgs, max_tokens=6000)
+    if reply is None:
+        raise PackTooThin("the cards reply was not JSON", report)
     raw = reply.get("cards") if isinstance(reply, dict) else None
     raw = raw if isinstance(raw, list) else []
     explain = _normalise_explain(reply.get("explain") if isinstance(reply, dict) else None)
@@ -235,7 +250,7 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
             {"role": "assistant", "content": str(reply)[:6000]},
             {"role": "user", "content": prompts.cards_again(bad, explain_errs)},
         ]
-        fixed = ask_json(chat, cmsgs, max_tokens=4000)
+        fixed = _ask(chat, cmsgs, max_tokens=4000)
         fixed_cards = fixed.get("cards") if isinstance(fixed, dict) else None
         for c in fixed_cards if isinstance(fixed_cards, list) else []:
             if not _card_errors(c, root):

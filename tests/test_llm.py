@@ -53,3 +53,21 @@ def test_chat_strips_v1_for_tags():
     c = Chat("http://localhost:11434/v1/", "m")
     assert c.base_url == "http://localhost:11434/v1"
     assert c.server_root == "http://localhost:11434"
+
+
+def test_fence_preferred_over_stray_brackets():
+    assert extract_json('Step [1] follows:\n```json\n{"a": 1}\n```') == {"a": 1}
+
+
+def test_object_preferred_over_earlier_list():
+    assert extract_json('See [1] and then {"a": 1}') == {"a": 1}
+
+
+def test_cut_off_object_raises_even_with_complete_inner_value():
+    with pytest.raises(ValueError):
+        extract_json('{"nodes":[{"id":"a"},{"id":"b"')
+
+
+def test_cut_off_reply_gets_the_retry():
+    chat = FakeChat(['{"cards":[{"q":"x"},{"q":', '{"cards": []}'])
+    assert ask_json(chat, [{"role": "user", "content": "x"}]) == {"cards": []}

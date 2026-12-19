@@ -206,3 +206,34 @@ def test_bad_explain_is_shown_in_the_report(repo):
     with pytest.raises(PackTooThin) as e:
         make_pack(repo, META, chat, log=lambda *_: None)
     assert any("nope-explain" in f for f in e.value.report["failures"])
+
+
+class GarbageStepChat(StageChat):
+    """Step 3's reply is never JSON; everything else is fine."""
+
+    def complete(self, messages, max_tokens=2000, temperature=0.2):
+        if any(m["content"].startswith("TASK: step") and "Step: Step 2" in m["content"] for m in messages):
+            self.calls.append(messages)
+            return "I cannot answer that."
+        return super().complete(messages, max_tokens, temperature)
+
+
+def test_unparseable_step_is_dropped_not_fatal(repo):
+    chat = GarbageStepChat(plan(n_steps=7), {"cards": [card(i) for i in range(12)], "explain": EXPLAIN})
+    pack, report = make_pack(repo, META, chat, log=lambda *_: None)
+    assert report["steps_dropped"] == 1
+    assert len(pack["steps"]) == 6
+
+
+def test_unparseable_cards_reply_is_thin_not_crash(repo):
+    class NoCards(StageChat):
+        def complete(self, messages, max_tokens=2000, temperature=0.2):
+            if messages[-1]["content"].startswith(("TASK: cards", "That reply was not valid JSON")) and any(
+                m["content"].startswith("TASK: cards") for m in messages
+            ):
+                self.calls.append(messages)
+                return "no"
+            return super().complete(messages, max_tokens, temperature)
+
+    with pytest.raises(PackTooThin):
+        make_pack(repo, META, NoCards(plan(), {}), log=lambda *_: None)

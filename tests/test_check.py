@@ -103,3 +103,9 @@ def test_pack_steps_count(pack):
     pack["steps"] = pack["steps"][:5]
     pack["evidence"]["steps"] = pack["evidence"]["steps"][:5]
     assert any("steps" in e for e in check_pack(pack))
+
+
+@pytest.mark.parametrize("rel", ["a\x00b", "a\nb.go", "a\tb.go"])
+def test_control_characters_refused(tmp_path, rel):
+    assert safe_path(tmp_path, rel) is None
+    assert not quote_found(tmp_path, rel, "some quote long enough")

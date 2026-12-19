@@ -41,6 +41,8 @@ def normalise(s: str) -> str:
 def is_relative_path(rel: str) -> bool:
     if not isinstance(rel, str) or not rel or "\\" in rel or ":" in rel:
         return False
+    if any(ord(c) < 32 or ord(c) == 127 for c in rel):
+        return False
     p = PurePosixPath(rel)
     return not p.is_absolute() and ".." not in p.parts
 
@@ -49,8 +51,11 @@ def safe_path(root: Path, rel: str) -> Path | None:
     """Resolve rel inside root. None for absolute paths, '..', drive letters, or symlinks leading outside."""
     if not is_relative_path(rel):
         return None
-    base = Path(root).resolve()
-    target = (base / rel).resolve()
+    try:
+        base = Path(root).resolve()
+        target = (base / rel).resolve()
+    except (OSError, ValueError):
+        return None
     if target != base and base not in target.parents:
         return None
     return target

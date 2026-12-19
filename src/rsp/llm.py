@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.request
 from typing import Any, Protocol
@@ -55,18 +56,27 @@ class Chat:
         return {"endpoint": self.base_url, "name": self.model, "digest": digest}
 
 
+FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
+
+
 def extract_json(text: str) -> Any:
-    """Return the first complete JSON object or array in text, ignoring prose and code fences around it."""
-    for start, ch in enumerate(text):
-        if ch not in "{[":
-            continue
-        end = _match(text, start)
-        if end is None:
-            continue
+    """Return the JSON a reply carries: a ```json fence if there is one, else the first top-level object (or, with
+    no object at all, the first array). A value that is opened but never closed raises, so the caller can ask again."""
+    for m in FENCE_RE.finditer(text):
         try:
-            return json.loads(text[start : end + 1])
+            return json.loads(m.group(1))
         except json.JSONDecodeError:
             continue
+    for opener in "{[":
+        start = text.find(opener)
+        while start != -1:
+            end = _match(text, start)
+            if end is None:
+                raise ValueError("the JSON in the reply is cut off")
+            try:
+                return json.loads(text[start : end + 1])
+            except json.JSONDecodeError:
+                start = text.find(opener, end + 1)
     raise ValueError("no JSON found")
 
 

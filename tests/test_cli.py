@@ -84,3 +84,35 @@ def test_make_thin_exits_2(tmp_path, monkeypatch):
         )
         == 2
     )
+
+
+def test_make_reports_unreachable_endpoint(tmp_path, monkeypatch, capsys):
+    import urllib.error
+
+    repo = tmp_path / "minirepo"
+    shutil.copytree(FIX / "minirepo", repo)
+    monkeypatch.setattr(cli, "clone", lambda url, ref, dest: (repo, "c" * 40))
+
+    class Down:
+        def complete(self, *a, **k):
+            raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(cli, "Chat", lambda *a, **k: Down())
+    rc = cli.main(
+        [
+            "make",
+            "https://github.com/example/minirepo",
+            "--out",
+            str(tmp_path / "o.json"),
+            "--cache",
+            str(tmp_path / "c"),
+        ]
+    )
+    assert rc == 3
+    assert "connection refused" in capsys.readouterr().err
+
+
+def test_cache_dir_differs_by_url(tmp_path):
+    a = cli.cache_dir(str(tmp_path), "foo", "https://github.com/a/foo", None)
+    b = cli.cache_dir(str(tmp_path), "foo", "https://github.com/b/foo", None)
+    assert a != b and a.name.startswith("foo-head-")

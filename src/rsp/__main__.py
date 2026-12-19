@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
+import subprocess
 import sys
 import time
+import urllib.error
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -31,10 +34,30 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", s.lower()).strip("-")[:24] or "repo"
 
 
+def cache_dir(cache: str, pid: str, url: str, ref: str | None) -> Path:
+    tag = hashlib.sha256(url.encode()).hexdigest()[:8]
+    return Path(cache).expanduser() / f"{pid}-{_slug(ref or 'head')[:12]}-{tag}"
+
+
 def cmd_make(a: argparse.Namespace) -> int:
+    try:
+        return _make(a)
+    except subprocess.CalledProcessError as e:
+        print(f"git failed: {' '.join(e.cmd[-3:])}: {(e.stderr or '').strip()[:300]}", file=sys.stderr)
+    except urllib.error.HTTPError as e:
+        hint = " (try --no-json-mode)" if e.code == 400 and not a.no_json_mode else ""
+        print(f"The model endpoint answered HTTP {e.code}{hint}.", file=sys.stderr)
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        print(f"Couldn't reach the model endpoint {a.endpoint}: {getattr(e, 'reason', e)}", file=sys.stderr)
+    except (KeyError, IndexError):
+        print("The model endpoint's reply wasn't in the OpenAI chat format.", file=sys.stderr)
+    return 3
+
+
+def _make(a: argparse.Namespace) -> int:
     repo_name = urlparse(a.url).path.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
     pid = a.id or _slug(repo_name)
-    dest = Path(a.cache).expanduser() / f"{pid}-{_slug(a.ref or 'head')[:12]}"
+    dest = cache_dir(a.cache, pid, a.url, a.ref)
     print(f"Cloning {a.url} into {dest} (read-only, nothing is run)...")
     root, sha = clone(a.url, a.ref, dest)
     chat = Chat(a.endpoint, a.model, api_key=a.api_key, json_mode=not a.no_json_mode)
