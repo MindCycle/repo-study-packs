@@ -9,6 +9,12 @@ FORMAT = "rsp-pack/1"
 GITHUB = "https://github.com/"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,23}$")
 MAX_READ_BYTES = 2_000_000
+# Tabs the study lab already has. A pack with one of these ids is refused there.
+BUILTIN_IDS = frozenset({"pipeline", "iac", "k8s", "ai", "argocd", "cosign", "kyverno", "ollama"})
+# Pack docs are stored as "pack-<id>" next to card progress docs "<repo id>-<n>", so these ids could collide.
+RESERVED_ID_RE = re.compile(r"^pack(-|$)")
+BAD_PATH_CHARS = re.compile(r"[\s\"'<>]")
+MAX_POS = 2000
 
 LIMITS: dict[str, int] = {
     "short": 14,
@@ -45,6 +51,29 @@ def is_relative_path(rel: str) -> bool:
         return False
     p = PurePosixPath(rel)
     return not p.is_absolute() and ".." not in p.parts
+
+
+def pack_path_ok(rel) -> bool:
+    """A file path the study lab accepts: relative, inside the repo, no spaces or quotes, under 300 characters."""
+    return is_relative_path(rel) and len(rel) < 300 and not BAD_PATH_CHARS.search(rel)
+
+
+def id_problem(pid) -> str | None:
+    if not isinstance(pid, str) or not ID_RE.match(pid):
+        return "id: lowercase letters, digits and dashes, 2 to 24 characters"
+    if RESERVED_ID_RE.match(pid):
+        return "id: can't be 'pack' or start with 'pack-' (the study lab stores packs under that name)"
+    return None
+
+
+def id_warning(pid: str) -> str | None:
+    if pid in BUILTIN_IDS:
+        return f"id {pid!r} is a built-in tab in the study lab, which will refuse the pack; pass --id with another id"
+    return None
+
+
+def _pos(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_POS
 
 
 def safe_path(root: Path, rel: str) -> Path | None:
@@ -86,8 +115,8 @@ def check_card(card: dict, where: str = "card") -> list[str]:
     if not isinstance(card, dict):
         return [f"{where}: not an object"]
     errs = _text(card.get("q"), "q", LIMITS["q"], where)
-    if not is_relative_path(card.get("f", "")):
-        errs.append(f"{where}: f must be a relative path inside the repo")
+    if not pack_path_ok(card.get("f", "")):
+        errs.append(f"{where}: f must be a relative path inside the repo, without spaces or quotes")
     t = card.get("t")
     if t == "m":
         o = card.get("o")
@@ -115,11 +144,11 @@ def check_step(step: list, node_ids: set[str], where: str = "step") -> list[str]
     if not isinstance(ids, list) or not ids:
         errs.append(f"{where}: needs at least one node")
     else:
-        errs += [f"{where}: unknown node {i!r}" for i in ids if i not in node_ids]
+        errs += [f"{where}: unknown node {i!r}" for i in ids if not isinstance(i, str) or i not in node_ids]
     errs += _text(title, "title", LIMITS["step_title"], where)
     errs += _text(text, "text", LIMITS["step_text"], where)
-    if not is_relative_path(file):
-        errs.append(f"{where}: file must be a relative path inside the repo")
+    if not pack_path_ok(file):
+        errs.append(f"{where}: file must be a relative path inside the repo, without spaces or quotes")
     return errs
 
 
@@ -137,8 +166,8 @@ def check_pack(pack: dict) -> list[str]:
     errs: list[str] = []
     if pack.get("format") != FORMAT:
         errs.append(f"format: must be {FORMAT}")
-    if not isinstance(pack.get("id"), str) or not ID_RE.match(pack["id"]):
-        errs.append("id: lowercase letters, digits and dashes, 2 to 24 characters")
+    if problem := id_problem(pack.get("id")):
+        errs.append(problem)
     errs += _text(pack.get("name"), "name", 60, "pack")
     errs += _text(pack.get("short"), "short", LIMITS["short"], "pack")
     errs += _text(pack.get("sub"), "sub", LIMITS["sub"], "pack")
@@ -148,6 +177,8 @@ def check_pack(pack: dict) -> list[str]:
             errs.append(f"{key}: must start with {GITHUB}")
     if isinstance(pack.get("blob"), str) and not pack["blob"].endswith("/"):
         errs.append("blob: must end with /")
+    if not _pos(pack.get("h")):
+        errs.append(f"h: must be a whole number from 0 to {MAX_POS}")
 
     nodes = pack.get("nodes")
     errs += _count(nodes, "nodes", LIMITS["nodes_min"], LIMITS["nodes_max"])
@@ -159,16 +190,23 @@ def check_pack(pack: dict) -> list[str]:
             continue
         if not isinstance(n[0], str) or not n[0] or n[0] in node_ids:
             errs.append(f"{where}: id missing or repeated")
-        node_ids.add(n[0])
-        if not all(isinstance(v, int) and not isinstance(v, bool) for v in n[1:3]):
-            errs.append(f"{where}: x and y must be integers")
+        else:
+            node_ids.add(n[0])
+        if not all(_pos(v) for v in n[1:3]):
+            errs.append(f"{where}: x and y must be whole numbers from 0 to {MAX_POS}")
         errs += _text(n[3], "label", LIMITS["label"], where)
         if not isinstance(n[4], str) or len(n[4]) > LIMITS["node_sub"]:
             errs.append(f"{where}: sub must be text up to {LIMITS['node_sub']} characters")
 
     for i, e in enumerate(pack.get("edges") or []):
-        if not isinstance(e, list) or len(e) != 3 or e[0] not in node_ids or e[1] not in node_ids:
-            errs.append(f"edges[{i}]: must be [from, to, label] with known nodes")
+        if (
+            not isinstance(e, list)
+            or len(e) != 3
+            or not all(isinstance(x, str) and x in node_ids for x in e[:2])
+            or not isinstance(e[2], str)
+            or len(e[2]) > 40
+        ):
+            errs.append(f"edges[{i}]: must be [from, to, label] with known nodes and a label up to 40 characters")
 
     steps = pack.get("steps")
     errs += _count(steps, "steps", LIMITS["steps_min"], LIMITS["steps_max"])
@@ -191,8 +229,12 @@ def check_pack(pack: dict) -> list[str]:
         if not isinstance(x, list) or len(x) != 2 or not isinstance(x[0], str) or not isinstance(x[1], list):
             errs.append(f"explain[{i}]: must be [question, [points]]")
             continue
+        if not x[0].strip() or len(x[0]) > LIMITS["q"]:
+            errs.append(f"explain[{i}]: the question must be 1 to {LIMITS['q']} characters")
         if not LIMITS["points_min"] <= len(x[1]) <= LIMITS["points_max"]:
             errs.append(f"explain[{i}]: needs {LIMITS['points_min']} to {LIMITS['points_max']} points")
+        if not all(isinstance(t, str) and len(t) <= LIMITS["q"] for t in x[1]):
+            errs.append(f"explain[{i}]: each point must be text up to {LIMITS['q']} characters")
 
     ev = pack.get("evidence")
     if not isinstance(ev, dict):
@@ -202,6 +244,12 @@ def check_pack(pack: dict) -> list[str]:
             got = ev.get(key)
             if not isinstance(got, list) or not isinstance(items, list) or len(got) != len(items):
                 errs.append(f"evidence.{key}: needs one {{file, quote}} per item")
+                continue
+            for j, (item, e) in enumerate(zip(items, got, strict=True)):
+                file = item[3] if key == "steps" and isinstance(item, list) and len(item) == 4 else None
+                file = item.get("f") if isinstance(item, dict) else file
+                if not isinstance(e, dict) or e.get("file") != file:
+                    errs.append(f"evidence.{key}[{j}]: file must match the item's file")
     return errs
 
 
