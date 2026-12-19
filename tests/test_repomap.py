@@ -1,0 +1,66 @@
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from rsp.repomap import build_brief, excerpt, safe_path
+
+MINI = Path(__file__).parent / "fixtures" / "minirepo"
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "minirepo"
+    shutil.copytree(MINI, root)
+    (root / "big.bin").write_bytes(b"x" * 3_000_000)
+    return root
+
+
+def test_brief_fits_budget_and_has_docs(repo):
+    text = build_brief(repo).text()
+    assert len(text) <= 24000
+    assert "A tiny server used to test rsp" in text
+    assert "Routes registers handlers" in text
+
+
+def test_brief_entry_points_and_skips(repo):
+    b = build_brief(repo)
+    assert "cmd/app/main.go" in b.entry_points
+    assert "vendor/" not in b.tree
+    assert "big.bin" not in b.tree
+    assert "routes_test.go" not in b.tree
+    assert b.languages.get(".go", 0) >= 2
+
+
+def test_brief_small_budget(repo):
+    assert len(build_brief(repo, budget_chars=2000).text()) <= 2000
+
+
+def test_excerpt_finds_symbol_with_line_numbers(repo):
+    text = excerpt(repo, "pkg/server/routes.go", "Routes")
+    assert "func Routes(mux *Mux) {" in text
+    line = next(ln for ln in text.splitlines() if "func Routes" in ln)
+    assert line.split("|")[0].strip().isdigit()
+
+
+def test_excerpt_unknown_symbol_falls_back_to_top(repo):
+    text = excerpt(repo, "pkg/server/routes.go", "Nope", window=20)
+    assert "package server" in text
+    assert len(text.splitlines()) == 20
+
+
+def test_excerpt_unsafe_path(repo):
+    assert excerpt(repo, "../outside.go") is None
+
+
+def test_symlink_outside_refused(repo, tmp_path):
+    outside = tmp_path / "secret.txt"
+    outside.write_text("secret")
+    link = repo / "link.txt"
+    try:
+        os.symlink(outside, link)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks not available")
+    assert safe_path(repo, "link.txt") is None
+    assert "link.txt" not in build_brief(repo).tree
