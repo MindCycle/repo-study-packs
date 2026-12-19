@@ -187,3 +187,22 @@ def test_plan_retried_when_steps_name_no_real_files(repo):
     assert len(pack["steps"]) == 7
     retry = [m["content"] for call in chat.calls for m in call if m["content"].startswith("TASK: plan again")]
     assert retry and "step 3" in retry[0] and "step 5" in retry[0]
+
+
+def test_explain_as_objects_is_accepted(repo):
+    explain = [
+        {"question": "Explain A", "key_points": ["one", "two", "three"]},
+        {"prompt": "Explain B", "points": ["one", "two", "three"]},
+    ]
+    chat = StageChat(plan(), {"cards": [card(i) for i in range(12)], "explain": explain}, fix_reply={"cards": []})
+    pack, _ = make_pack(repo, META, chat, log=lambda *_: None)
+    assert pack["explain"] == EXPLAIN
+
+
+def test_bad_explain_is_shown_in_the_report(repo):
+    chat = StageChat(
+        plan(), {"cards": [card(i) for i in range(12)], "explain": "nope-explain"}, fix_reply={"cards": []}
+    )
+    with pytest.raises(PackTooThin) as e:
+        make_pack(repo, META, chat, log=lambda *_: None)
+    assert any("nope-explain" in f for f in e.value.report["failures"])

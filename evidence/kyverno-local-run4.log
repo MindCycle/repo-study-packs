@@ -1,0 +1,16 @@
+Cloning https://github.com/kyverno/kyverno into ~/.cache/rsp/repos/kyverno-local-dbd8a791fe9a (read-only, nothing is run)...
+Reading the repository...
+Planning the flow...
+Step 1: 1. API Request Interception
+Step 2: 2. Webhook Server Receives Request
+Step 3: 3. Identify Resource and Action
+Step 4: 4. Load Applicable Policies
+Step 5: 5. Context Preparation for CEL
+Step 6: 6. Policy Evaluation (CEL)
+Step 7: 7. Return Decision to API Server
+Writing cards...
+Not enough passed the checks: the explain prompts failed the checks: give exactly 2 explain prompts as [question, [key points]]
+  - plan: step 5 names no file that exists; give real paths from the file summary (directory + file name)
+  - plan: step 7 names no file that exists; give real paths from the file summary (directory + file name)
+  - step 5 (5. Context Preparation for CEL): quote was not found exactly in that file; copy one line exactly, without line numbers
+exit 2

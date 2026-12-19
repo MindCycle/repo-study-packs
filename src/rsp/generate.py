@@ -119,6 +119,24 @@ def _card_errors(card: Any, root: Path) -> list[str]:
     return errs
 
 
+def _normalise_explain(explain: Any) -> Any:
+    """Accept explain prompts written as objects ({question, key_points}) as well as [question, [points]]."""
+    if not isinstance(explain, list):
+        return explain
+    out = []
+    for x in explain:
+        if isinstance(x, dict):
+            q = next((x[k] for k in ("question", "prompt", "q") if isinstance(x.get(k), str)), None)
+            pts = next(
+                (x[k] for k in ("key_points", "points", "keyPoints", "answer_points") if isinstance(x.get(k), list)),
+                None,
+            )
+            out.append([q, pts] if q and pts is not None else x)
+        else:
+            out.append(x)
+    return out
+
+
 def _explain_errors(explain: Any) -> list[str]:
     if not isinstance(explain, list) or len(explain) < LIMITS["explain"]:
         return ["give exactly 2 explain prompts as [question, [key points]]"]
@@ -208,7 +226,7 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
     reply = ask_json(chat, cmsgs, max_tokens=6000)
     raw = reply.get("cards") if isinstance(reply, dict) else None
     raw = raw if isinstance(raw, list) else []
-    explain = reply.get("explain") if isinstance(reply, dict) else None
+    explain = _normalise_explain(reply.get("explain") if isinstance(reply, dict) else None)
     good = [c for c in raw if not _card_errors(c, root)]
     bad = [(c, _card_errors(c, root)) for c in raw if _card_errors(c, root)]
     explain_errs = _explain_errors(explain)
@@ -222,8 +240,8 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
         for c in fixed_cards if isinstance(fixed_cards, list) else []:
             if not _card_errors(c, root):
                 good.append(c)
-        if explain_errs and isinstance(fixed, dict) and not _explain_errors(fixed.get("explain")):
-            explain, explain_errs = fixed.get("explain"), []
+        if explain_errs and isinstance(fixed, dict) and not _explain_errors(_normalise_explain(fixed.get("explain"))):
+            explain, explain_errs = _normalise_explain(fixed.get("explain")), []
         report["failures"] += [
             f"card '{_clip(c.get('q') if isinstance(c, dict) else c, 60)}': {'; '.join(e)}" for c, e in bad
         ]
@@ -241,6 +259,7 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
     report["cards_kept"] = len(cards)
     report["cards_dropped"] = max(0, len(raw) - len(cards))
     if explain_errs:
+        report["failures"].append(f"explain as received: {str(explain)[:300]}")
         raise PackTooThin("the explain prompts failed the checks: " + "; ".join(explain_errs), report)
     if len(cards) < LIMITS["cards_min"]:
         raise PackTooThin(f"only {len(cards)} cards passed the checks, need {LIMITS['cards_min']}", report)
