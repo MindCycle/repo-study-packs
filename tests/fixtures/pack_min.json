@@ -1,0 +1,327 @@
+{
+ "format": "rsp-pack/1",
+ "id": "minirepo",
+ "name": "Mini repo",
+ "short": "Mini",
+ "url": "https://github.com/example/minirepo",
+ "blob": "https://github.com/example/minirepo/blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/",
+ "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+ "sub": "A tiny repo.",
+ "h": 340,
+ "nodes": [
+  [
+   "n0",
+   20,
+   20,
+   "Node 0",
+   "sub 0"
+  ],
+  [
+   "n1",
+   20,
+   105,
+   "Node 1",
+   "sub 1"
+  ],
+  [
+   "n2",
+   20,
+   190,
+   "Node 2",
+   "sub 2"
+  ],
+  [
+   "n3",
+   20,
+   275,
+   "Node 3",
+   "sub 3"
+  ]
+ ],
+ "edges": [
+  [
+   "n0",
+   "n1",
+   ""
+  ],
+  [
+   "n1",
+   "n2",
+   "calls"
+  ]
+ ],
+ "steps": [
+  [
+   [
+    "n0",
+    "n1"
+   ],
+   "Step 0",
+   "Some text about this step.",
+   "pkg/server/routes.go"
+  ],
+  [
+   [
+    "n0",
+    "n1"
+   ],
+   "Step 1",
+   "Some text about this step.",
+   "pkg/server/routes.go"
+  ],
+  [
+   [
+    "n0",
+    "n1"
+   ],
+   "Step 2",
+   "Some text about this step.",
+   "pkg/server/routes.go"
+  ],
+  [
+   [
+    "n0",
+    "n1"
+   ],
+   "Step 3",
+   "Some text about this step.",
+   "pkg/server/routes.go"
+  ],
+  [
+   [
+    "n0",
+    "n1"
+   ],
+   "Step 4",
+   "Some text about this step.",
+   "pkg/server/routes.go"
+  ],
+  [
+   [
+    "n0",
+    "n1"
+   ],
+   "Step 5",
+   "Some text about this step.",
+   "pkg/server/routes.go"
+  ]
+ ],
+ "cards": [
+  {
+   "t": "m",
+   "q": "Question 0?",
+   "o": [
+    "right",
+    "wrong one",
+    "wrong two",
+    "wrong three"
+   ],
+   "a": 0,
+   "w": "Because.",
+   "f": "pkg/server/routes.go"
+  },
+  {
+   "t": "m",
+   "q": "Question 1?",
+   "o": [
+    "right",
+    "wrong one",
+    "wrong two",
+    "wrong three"
+   ],
+   "a": 0,
+   "w": "Because.",
+   "f": "pkg/server/routes.go"
+  },
+  {
+   "t": "m",
+   "q": "Question 2?",
+   "o": [
+    "right",
+    "wrong one",
+    "wrong two",
+    "wrong three"
+   ],
+   "a": 0,
+   "w": "Because.",
+   "f": "pkg/server/routes.go"
+  },
+  {
+   "t": "m",
+   "q": "Question 3?",
+   "o": [
+    "right",
+    "wrong one",
+    "wrong two",
+    "wrong three"
+   ],
+   "a": 0,
+   "w": "Because.",
+   "f": "pkg/server/routes.go"
+  },
+  {
+   "t": "m",
+   "q": "Question 4?",
+   "o": [
+    "right",
+    "wrong one",
+    "wrong two",
+    "wrong three"
+   ],
+   "a": 0,
+   "w": "Because.",
+   "f": "pkg/server/routes.go"
+  },
+  {
+   "t": "m",
+   "q": "Question 5?",
+   "o": [
+    "right",
+    "wrong one",
+    "wrong two",
+    "wrong three"
+   ],
+   "a": 0,
+   "w": "Because.",
+   "f": "pkg/server/routes.go"
+  },
+  {
+   "t": "f",
+   "q": "Flash 0?",
+   "b": "Answer.",
+   "f": "cmd/app/main.go"
+  },
+  {
+   "t": "f",
+   "q": "Flash 1?",
+   "b": "Answer.",
+   "f": "cmd/app/main.go"
+  },
+  {
+   "t": "f",
+   "q": "Flash 2?",
+   "b": "Answer.",
+   "f": "cmd/app/main.go"
+  },
+  {
+   "t": "f",
+   "q": "Flash 3?",
+   "b": "Answer.",
+   "f": "cmd/app/main.go"
+  },
+  {
+   "t": "f",
+   "q": "Flash 4?",
+   "b": "Answer.",
+   "f": "cmd/app/main.go"
+  },
+  {
+   "t": "f",
+   "q": "Flash 5?",
+   "b": "Answer.",
+   "f": "cmd/app/main.go"
+  }
+ ],
+ "explain": [
+  [
+   "Explain A",
+   [
+    "one",
+    "two",
+    "three"
+   ]
+  ],
+  [
+   "Explain B",
+   [
+    "one",
+    "two",
+    "three"
+   ]
+  ]
+ ],
+ "evidence": {
+  "steps": [
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   }
+  ],
+  "cards": [
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "pkg/server/routes.go",
+    "quote": "func Routes(mux *Mux) {"
+   },
+   {
+    "file": "cmd/app/main.go",
+    "quote": "func main() {"
+   },
+   {
+    "file": "cmd/app/main.go",
+    "quote": "func main() {"
+   },
+   {
+    "file": "cmd/app/main.go",
+    "quote": "func main() {"
+   },
+   {
+    "file": "cmd/app/main.go",
+    "quote": "func main() {"
+   },
+   {
+    "file": "cmd/app/main.go",
+    "quote": "func main() {"
+   },
+   {
+    "file": "cmd/app/main.go",
+    "quote": "func main() {"
+   }
+  ]
+ },
+ "model": {
+  "endpoint": "http://localhost:11434/v1",
+  "name": "test",
+  "digest": ""
+ },
+ "generated": "2026-12-19T00:00:00Z"
+}
