@@ -29,8 +29,10 @@ uv run rsp review kyverno.json          # keep, drop or edit each item -> kyvern
 uv run rsp check kyverno.reviewed.json  # add --root <clone> to re-check every quote
 ```
 
-Other endpoints: `--endpoint http://localhost:1234/v1` (LM Studio), `--api-key` for LiteLLM,
-`--no-json-mode` for servers that reject `response_format`.
+Other endpoints: `--endpoint http://localhost:1234/v1` (LM Studio), `--api-key` (or the
+`RSP_API_KEY` environment variable) for LiteLLM, `--no-json-mode` for servers that reject `response_format`.
+The pack id comes from the repo name; pass `--id` if it clashes with a tab the study lab already has (such as
+`kyverno`) or starts with `pack`.
 
 ## How it works
 
@@ -39,8 +41,10 @@ Other endpoints: `--endpoint http://localhost:1234/v1` (LM Studio), `--api-key` 
 3. **Plan** (model) — the main flow as nodes, edges and steps that name files and functions.
 4. **Steps** (model) — code pulls the named functions; the model explains each step and quotes its evidence.
 5. **Cards** (model) — 12 cards and 2 explain prompts from the step notes and code, each with a quote.
-6. **Check** (no model) — quotes found in the named files (whitespace ignored), 4 distinct options, lengths,
-   known nodes, no repeats. Diagram positions are laid out by code.
+6. **Check** (no model) — quotes found in the named files, 4 distinct options, lengths, known nodes, no
+   repeats, and the same rules the study lab applies on import. Diagram positions are laid out by code.
+   A quote must match the file exactly except for runs of whitespace, which count as one space: `foo(a, b)`
+   matches `foo(a,  b)` but not `foo(a,b)`. Cards must quote the code that was studied, not tests or vendored code.
 
 The pack format (`rsp-pack/1`) is described in [docs/superpowers/plans/2026-12-19-repo-study-packs.md](docs/superpowers/plans/2026-12-19-repo-study-packs.md).
 

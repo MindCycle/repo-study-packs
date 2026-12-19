@@ -12,7 +12,7 @@ from rsp import prompts
 from rsp.check import FORMAT, LIMITS, check_card, check_pack, check_quotes, normalise, quote_found
 from rsp.layout import layout
 from rsp.llm import ChatLike, ask_json
-from rsp.repomap import build_brief, excerpt, resolve_path
+from rsp.repomap import _index, build_brief, excerpt, resolve_path
 
 STEP_BUDGET = 12000
 CARDS_BUDGET = 20000
@@ -114,6 +114,10 @@ def _card_errors(card: Any, root: Path) -> list[str]:
     if not isinstance(card, dict):
         return ["card must be an object"]
     errs = check_card({k: v for k, v in card.items() if k != "quote"})
+    if not errs and card.get("f") not in _index(str(root)):
+        errs.append(
+            f"{card.get('f')} is not one of the repo's studied files (tests, vendored and generated code are skipped)"
+        )
     if not errs and not quote_found(root, card.get("f", ""), card.get("quote", "")):
         errs.append(f"quote was not found exactly in {card.get('f')}")
     return errs
@@ -242,8 +246,9 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
     raw = reply.get("cards") if isinstance(reply, dict) else None
     raw = raw if isinstance(raw, list) else []
     explain = _normalise_explain(reply.get("explain") if isinstance(reply, dict) else None)
-    good = [c for c in raw if not _card_errors(c, root)]
-    bad = [(c, _card_errors(c, root)) for c in raw if _card_errors(c, root)]
+    checked = [(c, _card_errors(c, root)) for c in raw]
+    good = [c for c, e in checked if not e]
+    bad = [(c, e) for c, e in checked if e]
     explain_errs = _explain_errors(explain)
     if bad or explain_errs:
         cmsgs += [

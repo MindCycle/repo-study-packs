@@ -237,3 +237,13 @@ def test_unparseable_cards_reply_is_thin_not_crash(repo):
 
     with pytest.raises(PackTooThin):
         make_pack(repo, META, NoCards(plan(), {}), log=lambda *_: None)
+
+
+@pytest.mark.parametrize(
+    ("f", "quote"), [("vendor/lib/x.go", "func Vendored() {}"), ("pkg/server/routes_test.go", "func TestRoutes() {}")]
+)
+def test_card_file_must_be_studied_code(f, quote):
+    from rsp.generate import _card_errors
+
+    c = {"t": "f", "q": "Where is it?", "b": "There.", "f": f, "quote": quote}
+    assert any("not one of the repo's studied files" in e for e in _card_errors(c, MINI))

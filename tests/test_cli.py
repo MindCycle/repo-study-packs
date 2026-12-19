@@ -2,6 +2,7 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
 import test_generate as tg
 
 import rsp.__main__ as cli
@@ -116,3 +117,50 @@ def test_cache_dir_differs_by_url(tmp_path):
     a = cli.cache_dir(str(tmp_path), "foo", "https://github.com/a/foo", None)
     b = cli.cache_dir(str(tmp_path), "foo", "https://github.com/b/foo", None)
     assert a != b and a.name.startswith("foo-head-")
+
+
+def test_make_rejects_bad_id_before_clone(monkeypatch, capsys):
+    called = []
+    monkeypatch.setattr(cli, "clone", lambda *a: called.append(a))
+    assert cli.main(["make", "https://github.com/example/x", "--id", "Bad_Id"]) == 2
+    assert called == []
+    assert "--id" in capsys.readouterr().err
+
+
+def test_make_warns_about_builtin_id(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "clone", lambda *a: (_ for _ in ()).throw(SystemExit(9)))
+    with pytest.raises(SystemExit):
+        cli.main(["make", "https://github.com/kyverno/kyverno", "--cache", str(tmp_path)])
+    assert "built-in" in capsys.readouterr().err
+
+
+def test_api_key_from_environment(tmp_path, monkeypatch):
+    repo = tmp_path / "minirepo"
+    shutil.copytree(FIX / "minirepo", repo)
+    monkeypatch.setattr(cli, "clone", lambda url, ref, dest: (repo, "c" * 40))
+    monkeypatch.setenv("RSP_API_KEY", "from-env")
+    seen = {}
+    chat = tg.StageChat(tg.plan(), {"cards": [tg.card(i) for i in range(12)], "explain": tg.EXPLAIN})
+
+    def fake_chat(*a, **k):
+        seen.update(k)
+        return chat
+
+    monkeypatch.setattr(cli, "Chat", fake_chat)
+    cli.main(
+        ["make", "https://github.com/example/minirepo", "--out", str(tmp_path / "o.json"), "--cache", str(tmp_path)]
+    )
+    assert seen["api_key"] == "from-env"
+
+
+def test_review_end_of_input_quits(tmp_path, monkeypatch):
+    f = tmp_path / "pack.json"
+    shutil.copy(FIX / "pack_min.json", f)
+
+    def eof(*_):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    assert cli.main(["review", str(f)]) == 0
+    out = json.loads((tmp_path / "pack.reviewed.json").read_text())
+    assert len(out["cards"]) == 12

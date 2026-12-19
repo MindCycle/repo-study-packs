@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import urllib.error
 from pathlib import Path
 from urllib.parse import urlparse
 
-from rsp.check import check_pack, check_quotes
+from rsp.check import check_pack, check_quotes, id_problem, id_warning
 from rsp.compare import compare
 from rsp.fetch import clone
 from rsp.generate import PackTooThin, make_pack
@@ -57,6 +58,11 @@ def cmd_make(a: argparse.Namespace) -> int:
 def _make(a: argparse.Namespace) -> int:
     repo_name = urlparse(a.url).path.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
     pid = a.id or _slug(repo_name)
+    if problem := id_problem(pid):
+        print(f"{problem}; pass --id with one that fits", file=sys.stderr)
+        return 2
+    if warning := id_warning(pid):
+        print(f"Warning: {warning}", file=sys.stderr)
     dest = cache_dir(a.cache, pid, a.url, a.ref)
     print(f"Cloning {a.url} into {dest} (read-only, nothing is run)...")
     root, sha = clone(a.url, a.ref, dest)
@@ -110,13 +116,16 @@ def cmd_review(a: argparse.Namespace) -> int:
                 continue
             _show(kind, i, item, ev)
             while True:
-                ans = input("[k]eep / [d]rop / [e]dit / [q]uit: ").strip().lower()[:1]
-                if ans == "e":
-                    field = input(f"field ({', '.join(fields[kind])}): ").strip()
-                    if field in fields[kind] and (kind == "Step" or field in item):
-                        item[fields[kind][field]] = input("new text: ").strip()
-                        counts["edited"] += 1
-                    continue
+                try:
+                    ans = input("[k]eep / [d]rop / [e]dit / [q]uit: ").strip().lower()[:1]
+                    if ans == "e":
+                        field = input(f"field ({', '.join(fields[kind])}): ").strip()
+                        if field in fields[kind] and (kind == "Step" or field in item):
+                            item[fields[kind][field]] = input("new text: ").strip()
+                            counts["edited"] += 1
+                        continue
+                except EOFError:  # end of input (Ctrl-D / Ctrl-Z) means quit, keeping the rest
+                    ans = "q"
                 if ans in ("k", "d", "q"):
                     break
             if ans == "d":
@@ -170,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--name")
     m.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
     m.add_argument("--model", default="qwen2.5:7b")
-    m.add_argument("--api-key", default="none")
+    m.add_argument("--api-key", default=os.environ.get("RSP_API_KEY", "none"), help="or set RSP_API_KEY")
     m.add_argument("--no-json-mode", action="store_true")
     m.add_argument("--out")
     m.add_argument("--cache", default="~/.cache/rsp/repos")

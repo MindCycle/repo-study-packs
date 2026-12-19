@@ -109,3 +109,50 @@ def test_pack_steps_count(pack):
 def test_control_characters_refused(tmp_path, rel):
     assert safe_path(tmp_path, rel) is None
     assert not quote_found(tmp_path, rel, "some quote long enough")
+
+
+def test_list_valued_ids_do_not_crash(pack):
+    pack["nodes"][0][0] = ["n0"]
+    pack["edges"][0][0] = ["n0"]
+    pack["steps"][0][0] = [["n1"]]
+    errs = check_pack(pack)
+    assert any(e.startswith("nodes[0]") for e in errs)
+    assert any(e.startswith("edges[0]") for e in errs)
+    assert any(e.startswith("steps[0]") for e in errs)
+
+
+@pytest.mark.parametrize(
+    ("change", "where"),
+    [
+        (lambda p: p["edges"][0].__setitem__(2, 5), "edges[0]"),
+        (lambda p: p["edges"][0].__setitem__(2, "x" * 41), "edges[0]"),
+        (lambda p: p.__setitem__("h", "340"), "h"),
+        (lambda p: p.__setitem__("h", 5000), "h"),
+        (lambda p: p.pop("h"), "h"),
+        (lambda p: p["nodes"][0].__setitem__(1, -5), "nodes[0]"),
+        (lambda p: p["explain"][0].__setitem__(0, "q" * 201), "explain[0]"),
+        (lambda p: p["explain"][0][1].__setitem__(0, 7), "explain[0]"),
+        (lambda p: p["explain"][0][1].__setitem__(0, "p" * 201), "explain[0]"),
+        (lambda p: p["cards"][0].__setitem__("f", "pkg/my file.go"), "cards[0]"),
+        (lambda p: p["steps"][0].__setitem__(3, 'pkg/"x".go'), "steps[0]"),
+        (lambda p: p["evidence"]["cards"][0].__setitem__("file", "README.md"), "evidence.cards[0]"),
+        (lambda p: p["evidence"]["steps"][0].__setitem__("file", "README.md"), "evidence.steps[0]"),
+        (lambda p: p.__setitem__("id", "pack"), "id"),
+        (lambda p: p.__setitem__("id", "pack-a"), "id"),
+    ],
+)
+def test_matches_study_lab_rules(pack, change, where):
+    change(pack)
+    assert any(e.startswith(where) for e in check_pack(pack)), check_pack(pack)
+
+
+def test_packer_is_a_fine_id(pack):
+    pack["id"] = "packer"
+    assert check_pack(pack) == []
+
+
+def test_builtin_id_warning():
+    from rsp.check import id_warning
+
+    assert "built-in" in id_warning("kyverno")
+    assert id_warning("my-repo") is None
