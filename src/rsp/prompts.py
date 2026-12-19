@@ -28,8 +28,10 @@ Reply with JSON:
  "edges": [["from-id", "to-id", "short label or empty"]],
  "steps": [{{"nodes": ["ids lit up in this step"], "title": "what happens", "files": ["path/from/the/file/list"],
             "symbols": ["function or type names to read"]}}]}}
-Rules: 5 to 10 nodes. 7 or 8 steps in the order things happen. Every file must be copied exactly from the file list
-below. Name the functions to read in "symbols".
+Rules: 5 to 10 nodes. 7 or 8 steps in the order things happen. Every file must be a real path from the summary:
+an entry point, a path named in the docs, or a directory from the file summary joined with one of its file names.
+Use the docs to find where the main flow lives; skip start-up, logging and configuration code.
+Name the functions to read in "symbols".
 
 {_repo(brief)}"""
 

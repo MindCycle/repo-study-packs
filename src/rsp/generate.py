@@ -129,9 +129,9 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
     report: dict[str, Any] = {"steps_kept": 0, "steps_dropped": 0, "cards_kept": 0, "cards_dropped": 0, "failures": []}
     system = {"role": "system", "content": prompts.SYSTEM}
 
-    log("Reading the repository…")
+    log("Reading the repository...")
     brief = build_brief(root).text()
-    log("Planning the flow…")
+    log("Planning the flow...")
     msgs = [system, {"role": "user", "content": prompts.plan_prompt(name, brief)}]
     plan = ask_json(chat, msgs)
     if errs := _plan_errors(plan):
@@ -183,7 +183,7 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
     if len(steps) < LIMITS["steps_min"]:
         raise PackTooThin(f"only {len(steps)} steps passed the checks, need {LIMITS['steps_min']}", report)
 
-    log("Writing cards…")
+    log("Writing cards...")
     notes = "\n".join(
         f"{n + 1}. {s[1]}: {s[2]} (file {s[3]}; code: {e['quote']})"
         for n, (s, e) in enumerate(zip(steps, step_ev, strict=True))

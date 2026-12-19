@@ -1,0 +1,13 @@
+Cloning https://github.com/kyverno/kyverno into ~/.cache/rsp/repos/kyverno-local-dbd8a791fe9a (read-only, nothing is run)…
+Reading the repository…
+Planning the flow…
+Step 1: 1. API Request Initiation
+Step 2: 2. Webhook Interception
+Step 3: 3. Context Extraction
+Step 4: 4. Policy Evaluation
+Step 5: 5. Decision Making (Validation/Mutation)
+Step 6: 6. Response Construction
+Step 7: 7. Finalizing the Request
+Writing cards…
+Wrote evidence/kyverno-local.json: 7 steps, 12 cards (0 steps and 0 cards dropped) in 375s
+exit 0

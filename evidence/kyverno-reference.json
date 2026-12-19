@@ -1,0 +1,476 @@
+{
+ "format": "rsp-pack/1",
+ "id": "kyverno",
+ "name": "Kyverno",
+ "short": "Kyverno",
+ "url": "https://github.com/kyverno/kyverno",
+ "blob": "https://github.com/kyverno/kyverno/blob/dbd8a791fe9a0baed8840255d1ad8308753c3a94/",
+ "commit": "dbd8a791fe9a0baed8840255d1ad8308753c3a94",
+ "sub": "How Kyverno's admission controller checks requests with CEL policies, verifies image signatures, and writes policy reports. Read at main commit dbd8a79, after the legacy ClusterPolicy engine was removed.",
+ "h": 330,
+ "nodes": [
+  [
+   "pol",
+   20,
+   20,
+   "Policy CRDs",
+   "Validating, Image…"
+  ],
+  [
+   "wctl",
+   190,
+   20,
+   "Webhook controller",
+   "builds configs"
+  ],
+  [
+   "wcfg",
+   380,
+   20,
+   "Webhook config",
+   "per policy kind"
+  ],
+  [
+   "api",
+   570,
+   20,
+   "API server",
+   "admission request"
+  ],
+  [
+   "srv",
+   570,
+   110,
+   "Kyverno server",
+   "/vpol /ivpol /mpol"
+  ],
+  [
+   "vpol",
+   380,
+   110,
+   "vpol engine",
+   "CEL rules"
+  ],
+  [
+   "ivpol",
+   380,
+   200,
+   "ivpol engine",
+   "cosign / notary"
+  ],
+  [
+   "resp",
+   570,
+   200,
+   "Response",
+   "deny or warn"
+  ],
+  [
+   "bg",
+   190,
+   200,
+   "Background scan",
+   "existing resources"
+  ],
+  [
+   "rep",
+   190,
+   280,
+   "Reports",
+   "PolicyReport"
+  ],
+  [
+   "gen",
+   20,
+   110,
+   "UpdateRequest",
+   "generate later"
+  ]
+ ],
+ "edges": [
+  [
+   "pol",
+   "wctl",
+   "watch"
+  ],
+  [
+   "wctl",
+   "wcfg",
+   "reconcile"
+  ],
+  [
+   "wcfg",
+   "api",
+   ""
+  ],
+  [
+   "api",
+   "srv",
+   "AdmissionReview"
+  ],
+  [
+   "srv",
+   "vpol",
+   ""
+  ],
+  [
+   "srv",
+   "ivpol",
+   ""
+  ],
+  [
+   "vpol",
+   "resp",
+   ""
+  ],
+  [
+   "ivpol",
+   "resp",
+   ""
+  ],
+  [
+   "srv",
+   "gen",
+   "gpol"
+  ],
+  [
+   "pol",
+   "bg",
+   ""
+  ],
+  [
+   "bg",
+   "rep",
+   "aggregate"
+  ],
+  [
+   "vpol",
+   "rep",
+   "audit"
+  ]
+ ],
+ "steps": [
+  [
+   [
+    "pol",
+    "wctl",
+    "wcfg"
+   ],
+   "Policies become webhook configurations",
+   "You write a ValidatingPolicy or ImageValidatingPolicy. The webhook controller watches them and writes the Kubernetes webhook configurations, so the API server only calls Kyverno for the resources a policy actually matches.",
+   "pkg/controllers/webhook/controller.go"
+  ],
+  [
+   [
+    "api",
+    "srv"
+   ],
+   "One route per policy kind",
+   "The API server sends an AdmissionReview. Each CEL policy kind has its own route and handler: /vpol for validating, /ivpol/validate and /ivpol/mutate for images, /mpol for mutating, /gpol for generating, with /n… variants for namespaced policies.",
+   "pkg/webhooks/server.go"
+  ],
+  [
+   [
+    "vpol"
+   ],
+   "CEL rules run in the vpol engine",
+   "Policies are compiled to CEL programs once and reused. The engine evaluates each matching policy's validations against the request and returns pass, fail or error per rule.",
+   "pkg/cel/policies/vpol/compiler/compiler.go"
+  ],
+  [
+   [
+    "vpol",
+    "resp"
+   ],
+   "Deny, warn, or just audit",
+   "A failing rule blocks the request only if the policy's actions include Deny; with Warn it becomes a warning on the response. An error in a rule blocks only if the failure policy is Fail (or an exception applies). The audit runs alongside without slowing the answer.",
+   "pkg/webhooks/resource/vpol/handler.go"
+  ],
+  [
+   [
+    "ivpol",
+    "resp"
+   ],
+   "Image policies verify signatures",
+   "ImageValidatingPolicy checks image signatures and attestations with cosign or notary. It fails closed: if the TUF trusted root can't be fetched, verification errors rather than letting the image through. The mutate route can pin image tags to digests.",
+   "pkg/image/verifiers/ivpol/cosign/verifier.go"
+  ],
+  [
+   [
+    "srv",
+    "gen"
+   ],
+   "Generating happens later, not in the request",
+   "A GeneratingPolicy doesn't create resources during admission. The handler only records an UpdateRequest, and the background controller does the work afterwards. A dry-run request creates nothing.",
+   "pkg/webhooks/resource/gpol/handler.go"
+  ],
+  [
+   [
+    "pol",
+    "bg",
+    "rep"
+   ],
+   "Existing resources get scanned too",
+   "Admission only sees new requests. The background scan controller re-evaluates existing resources when they or the policies change, writes short-lived ephemeral reports, and the aggregate controller rolls them into PolicyReports.",
+   "pkg/controllers/report/background/controller.go"
+  ],
+  [
+   [
+    "pol"
+   ],
+   "Legacy policy writes are refused",
+   "From 1.20 the old kyverno.io ClusterPolicy and Policy kinds are denied on create and update at the route, before any handler runs. Policies now use policies.kyverno.io kinds written in CEL.",
+   "pkg/webhooks/handlers/legacy.go"
+  ]
+ ],
+ "cards": [
+  {
+   "t": "m",
+   "q": "How does the API server know to send a request to Kyverno?",
+   "o": [
+    "Kyverno's webhook controller writes webhook configurations from the policies",
+    "Every request always goes to Kyverno",
+    "Kyverno polls the API server",
+    "A ConfigMap lists the resources"
+   ],
+   "a": 0,
+   "w": "The controller reconciles validating and mutating webhook configurations so only matching resources are sent.",
+   "f": "pkg/controllers/webhook/controller.go"
+  },
+  {
+   "t": "m",
+   "q": "A ValidatingPolicy rule fails, but its actions are only Warn. What happens?",
+   "o": [
+    "The request is allowed with a warning",
+    "The request is denied",
+    "The rule is skipped",
+    "Kyverno crashes"
+   ],
+   "a": 0,
+   "w": "admissionResponse only adds an error for policies whose actions include Deny; Warn adds a warning string instead.",
+   "f": "pkg/webhooks/resource/vpol/handler.go"
+  },
+  {
+   "t": "m",
+   "q": "A rule errors (for example a CEL runtime error). When does that block the request?",
+   "o": [
+    "When the failure policy is Fail, or an exception applies",
+    "Always",
+    "Never",
+    "Only on DELETE"
+   ],
+   "a": 0,
+   "w": "errorBlocks returns true for failurePolicy Fail or when the rule has exceptions. With Ignore, errors don't block.",
+   "f": "pkg/webhooks/resource/vpol/handler.go"
+  },
+  {
+   "t": "m",
+   "q": "What language are policies.kyverno.io rules written in?",
+   "o": [
+    "CEL (Common Expression Language)",
+    "Rego",
+    "JavaScript",
+    "Plain YAML patterns only"
+   ],
+   "a": 0,
+   "w": "The same expression language Kubernetes uses for ValidatingAdmissionPolicy, with Kyverno libraries added (http, image, resource and more).",
+   "f": "pkg/cel/policies/vpol/compiler/compiler.go"
+  },
+  {
+   "t": "m",
+   "q": "The TUF trusted root can't be fetched during image verification. What does Kyverno do?",
+   "o": [
+    "Fail closed: verification errors",
+    "Allow the image and log a warning",
+    "Skip TUF and use no keys",
+    "Retry forever"
+   ],
+   "a": 0,
+   "w": "The image package documents this as a deliberate security posture: no 'skip verification and allow' fallback.",
+   "f": "pkg/image/verifiers/ivpol/cosign/verifier.go"
+  },
+  {
+   "t": "m",
+   "q": "Why does the GeneratingPolicy handler create an UpdateRequest instead of the resource itself?",
+   "o": [
+    "Admission must answer fast; the background controller does the work afterwards",
+    "The API server forbids creating objects",
+    "UpdateRequests are cheaper to store",
+    "For dry-run support only"
+   ],
+   "a": 0,
+   "w": "The handler's job ends at recording the request. The background controller watches UpdateRequests and creates resources later.",
+   "f": "pkg/webhooks/resource/gpol/handler.go"
+  },
+  {
+   "t": "m",
+   "q": "Which part finds problems in resources that already existed before a policy was added?",
+   "o": [
+    "The background scan controller",
+    "The admission webhook",
+    "The API server",
+    "The webhook controller"
+   ],
+   "a": 0,
+   "w": "Admission only sees new requests. Background scans re-check existing resources and feed reports.",
+   "f": "pkg/controllers/report/background/controller.go"
+  },
+  {
+   "t": "m",
+   "q": "What does the ImageValidatingPolicy mutate route do?",
+   "o": [
+    "Pins images to digests",
+    "Adds labels",
+    "Deletes unsigned pods",
+    "Resizes containers"
+   ],
+   "a": 0,
+   "w": "Tags can move, so after verifying, the image reference can be rewritten to the digest that was verified. Failures are reported as events.",
+   "f": "pkg/webhooks/resource/ivpol/handler.go"
+  },
+  {
+   "t": "m",
+   "q": "You apply an old kyverno.io/v1 ClusterPolicy on main. What happens?",
+   "o": [
+    "The create is denied at the route by the legacy-policy gate",
+    "It runs as before",
+    "It is converted automatically",
+    "It is ignored silently"
+   ],
+   "a": 0,
+   "w": "WithLegacyPolicyDenial refuses creates and updates for legacy kinds from 1.20. Your k8s-gitops-platform repo already uses policies.kyverno.io/v1.",
+   "f": "pkg/webhooks/handlers/legacy.go"
+  },
+  {
+   "t": "f",
+   "q": "What are ephemeral reports?",
+   "b": "Short-lived per-resource results written by admission audits and background scans; the aggregate controller merges them into PolicyReport and ClusterPolicyReport objects.",
+   "f": "pkg/controllers/report/aggregate/controller.go"
+  },
+  {
+   "t": "f",
+   "q": "Why is the audit started in its own goroutine during admission?",
+   "b": "So writing reports and events never delays the admission answer; the handler waits for it only after the response is built.",
+   "f": "pkg/webhooks/resource/vpol/handler.go"
+  },
+  {
+   "t": "f",
+   "q": "Name the five CEL policy kinds.",
+   "b": "ValidatingPolicy, MutatingPolicy, GeneratingPolicy, DeletingPolicy and ImageValidatingPolicy, each with a Namespaced variant.",
+   "f": "ARCHITECTURE.md"
+  }
+ ],
+ "explain": [
+  [
+   "Follow a Pod create request through Kyverno until it is allowed or denied.",
+   [
+    "The webhook controller registered a webhook for Pods from the matching policies",
+    "The API server sends an AdmissionReview to the policy kind's route",
+    "Compiled CEL validations run in the engine",
+    "Fail plus a Deny action blocks; Warn adds a warning; errors block only with failurePolicy Fail",
+    "An audit records the result for reports without delaying the answer"
+   ]
+  ],
+  [
+   "Why does Kyverno need background scans as well as admission?",
+   [
+    "Admission only sees new or changed requests",
+    "Resources that existed before a policy was added are never seen by admission",
+    "Background scans re-check them when resources or policies change",
+    "Results go to ephemeral reports, then aggregated PolicyReports"
+   ]
+  ]
+ ],
+ "evidence": {
+  "steps": [
+   {
+    "file": "pkg/controllers/webhook/controller.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/server.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/cel/policies/vpol/compiler/compiler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/resource/vpol/handler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/image/verifiers/ivpol/cosign/verifier.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/resource/gpol/handler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/controllers/report/background/controller.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/handlers/legacy.go",
+    "quote": ""
+   }
+  ],
+  "cards": [
+   {
+    "file": "pkg/controllers/webhook/controller.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/resource/vpol/handler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/resource/vpol/handler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/cel/policies/vpol/compiler/compiler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/image/verifiers/ivpol/cosign/verifier.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/resource/gpol/handler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/controllers/report/background/controller.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/resource/ivpol/handler.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/handlers/legacy.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/controllers/report/aggregate/controller.go",
+    "quote": ""
+   },
+   {
+    "file": "pkg/webhooks/resource/vpol/handler.go",
+    "quote": ""
+   },
+   {
+    "file": "ARCHITECTURE.md",
+    "quote": ""
+   }
+  ]
+ },
+ "model": {
+  "endpoint": "",
+  "name": "hand-written (Claude)",
+  "digest": ""
+ },
+ "generated": "2026-12-19T00:00:00Z"
+}

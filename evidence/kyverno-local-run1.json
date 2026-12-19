@@ -1,0 +1,405 @@
+{
+ "format": "rsp-pack/1",
+ "id": "kyverno-local",
+ "name": "Kyverno (local)",
+ "short": "Admission Web…",
+ "url": "https://github.com/kyverno/kyverno",
+ "blob": "https://github.com/kyverno/kyverno/blob/dbd8a791fe9a0baed8840255d1ad8308753c3a94/",
+ "commit": "dbd8a791fe9a0baed8840255d1ad8308753c3a94",
+ "sub": "This flow describes how Kyverno intercepts a Kubernetes API request (Create, Update, Delete) via an admission webhook to enforce policies.",
+ "h": 345,
+ "nodes": [
+  [
+   "api_server",
+   20,
+   20,
+   "API Server",
+   "Initiates resource re…"
+  ],
+  [
+   "webhook_req",
+   190,
+   20,
+   "Webhook Request R…",
+   "Contains the proposed…"
+  ],
+  [
+   "admission_controller",
+   380,
+   20,
+   "Admission Control…",
+   "Kyverno intercepts an…"
+  ],
+  [
+   "policy_engine",
+   570,
+   20,
+   "Policy Engine Core",
+   "Evaluates policies ag…"
+  ],
+  [
+   "validation_mutation",
+   570,
+   105,
+   "Validation/Mutati…",
+   "Determines if the req…"
+  ],
+  [
+   "response_gen",
+   570,
+   190,
+   "Response Generati…",
+   "Creates the final adm…"
+  ],
+  [
+   "api_server_final",
+   570,
+   275,
+   "API Server Finali…",
+   "Accepts or rejects th…"
+  ]
+ ],
+ "edges": [
+  [
+   "api_server",
+   "webhook_req",
+   "Sends API Request"
+  ],
+  [
+   "webhook_req",
+   "admission_controller",
+   "Triggers Webhook Call"
+  ],
+  [
+   "admission_controller",
+   "policy_engine",
+   "Passes Context/Resource"
+  ],
+  [
+   "policy_engine",
+   "validation_mutation",
+   "Policy Evaluation Result"
+  ],
+  [
+   "validation_mutation",
+   "response_gen",
+   "Decision (Allow/Deny/Mo…"
+  ],
+  [
+   "response_gen",
+   "api_server_final",
+   "Sends Admission Response"
+  ]
+ ],
+ "steps": [
+  [
+   [
+    "api_server",
+    "webhook_req"
+   ],
+   "1. API Request Initiation",
+   "The initiation step involves importing numerous client libraries and informers to establish connectivity with the Kubernetes API server. These dependencies allow Kyverno to set up watchers for various resource types, such as core resources or admission objects. This comprehensive setup is necessary because it enables the controller to intercept and validate incoming requests before they are persisted in the cluster.",
+   "cmd/kyverno/main.go"
+  ],
+  [
+   [
+    "webhook_req",
+    "admission_controller"
+   ],
+   "2. Webhook Interception",
+   "The `Run` method is responsible for starting the controller's main processing loop asynchronously using a wait group (`wg`). This pattern ensures that the core logic does not block the application's startup or main thread. The actual resource interception and handling are delegated by calling the underlying controller's `Run` method within this background goroutine.",
+   "cmd/internal/controller.go"
+  ],
+  [
+   [
+    "admission_controller",
+    "policy_engine"
+   ],
+   "3. Context Extraction",
+   "The `createClientConfig` function sets up the base REST configuration required for interacting with Kubernetes APIs. It first creates a standard client config using provided rate limits. To enhance observability, it wraps this initial configuration by injecting tracing and OpenTelemetry functionality. This wrapping ensures that all subsequent API calls are properly instrumented and monitored.",
+   "cmd/internal/client.go"
+  ],
+  [
+   [
+    "policy_engine",
+    "validation_mutation"
+   ],
+   "4. Policy Evaluation",
+   "The `NewConfigMapResolver` function initializes a system component that manages ConfigMap data retrieval for policy evaluation. It creates a resolver by combining two methods: client-based access and an optional informer-based cache. This design ensures reliable performance by providing cached resource details while still allowing the system to interact with the live Kubernetes cluster state.",
+   "cmd/internal/engine.go"
+  ],
+  [
+   [
+    "validation_mutation",
+    "response_gen"
+   ],
+   "5. Decision Making (Validation/Mutation)",
+   "This function initializes a ConfigMap Resolver, which is responsible for providing access to ConfigMap data within the engine. It determines whether to use client-based or informer-based caching mechanisms for resource retrieval. This setup ensures that the necessary configuration resources are reliably available when the policy enforcement logic runs.",
+   "cmd/internal/engine.go"
+  ],
+  [
+   [
+    "response_gen",
+    "api_server_final"
+   ],
+   "6. Response Construction",
+   "This step constructs a canonical string representation of the resource specification. The `ResourceSpec.String()` method is responsible for this, which joins key identifying fields like APIVersion, Kind, Namespace, and Name using slashes. This ensures that the resource can be uniquely identified by its components in a standardized format.",
+   "api/kyverno/resource_spec_types.go"
+  ],
+  [
+   [
+    "response_gen",
+    "api_server_final"
+   ],
+   "7. Finalizing the Request",
+   "The `setupLogger` function initializes the application's logging system by reading the desired verbosity level from command flags. It uses `strconv.Atoi` to convert this string input into an integer log level. Finally, it calls `logging.Setup` with various configurations (format, timestamp, and color) to ensure all subsequent logs are standardized.",
+   "cmd/internal/logging.go"
+  ]
+ ],
+ "cards": [
+  {
+   "t": "m",
+   "q": "In `createClientConfig`, what is the primary function of wrapping the base HTTP RoundTripper?",
+   "o": [
+    "To enforce rate limiting on all API calls.",
+    "To ensure that all subsequent API calls are properly instrumented and monitored via tracing.",
+    "To automatically handle credential rotation for service accounts.",
+    "To serialize the request body into a canonical JSON format."
+   ],
+   "a": 1,
+   "w": "The step notes indicate that wrapping the configuration with `tracing.Transport` and `otelhttp.WithFilter` is done to enhance observability. This ensures that all API calls are instrumented using OpenTelemetry for monitoring purposes.",
+   "f": "cmd/internal/client.go"
+  },
+  {
+   "t": "m",
+   "q": "When a controller starts running via `c.controller.Run()`, why is it wrapped inside a wait group and executed asynchronously?",
+   "o": [
+    "To prevent the main application thread from blocking during startup.",
+    "Because resource interception requires synchronous, sequential processing.",
+    "To guarantee that all API calls are made using the same context object.",
+    "It's required by Kubernetes best practices for client initialization."
+   ],
+   "a": 0,
+   "w": "The step notes explain that running the core logic in a background goroutine (using `wg.Start`) ensures that the application's startup or main thread does not block while waiting for the controller to initialize and start watching resources.",
+   "f": "cmd/internal/controller.go"
+  },
+  {
+   "t": "m",
+   "q": "What is the purpose of combining `informerBasedResolver` and `clientBasedResolver` in `NewConfigMapResolver`?",
+   "o": [
+    "To ensure that ConfigMaps are always retrieved from the live API server, ignoring caches.",
+    "To provide reliable performance by offering both cached resource details and live cluster interaction capability.",
+    "To limit the scope of policy evaluation only to namespaced resources.",
+    "To automatically handle schema migrations for older Kubernetes versions."
+   ],
+   "a": 1,
+   "w": "The design combines two methods (client-based access and informer-based cache) specifically to ensure reliable performance. The cache provides fast reads while the client ensures interaction with the live state.",
+   "f": "cmd/internal/engine.go"
+  },
+  {
+   "t": "m",
+   "q": "How does `ResourceSpec.String()` construct a unique identifier for a resource?",
+   "o": [
+    "By hashing the UID and Kind together.",
+    "By concatenating APIVersion, Kind, Namespace, and Name using slashes.",
+    "By reading only the GroupVersion from the APIVersion field.",
+    "It uses the internal client-go metadata package for identification."
+   ],
+   "a": 1,
+   "w": "The method explicitly joins four key identifying fields: APIVersion, Kind, Namespace, and Name. This creates a standardized string format used to uniquely identify the resource components.",
+   "f": "api/kyverno/resource_spec_types.go"
+  },
+  {
+   "t": "m",
+   "q": "If the `createClientConfig` function fails to create a REST client configuration, what is the immediate consequence?",
+   "o": [
+    "The application will crash immediately due to an unrecoverable error.",
+    "It will proceed using default in-memory credentials.",
+    "The calling function must handle the error via `checkError` before proceeding with client creation.",
+    "Only tracing functionality will be disabled, allowing basic API calls."
+   ],
+   "a": 2,
+   "w": "The code uses a helper function `checkError(logger, err, message)` immediately after calling `config.CreateClientConfig`. This pattern indicates that the error must be checked and handled by the caller to prevent proceeding with an invalid configuration.",
+   "f": "cmd/internal/client.go"
+  },
+  {
+   "t": "m",
+   "q": "When setting up the Kubernetes client (`createKubernetesClient`), what is passed into `kubeclient.NewForConfig`?",
+   "o": [
+    "Only the logger instance.",
+    "The rate limit QPS and Burst values.",
+    "A fully wrapped `*rest.Config` object containing tracing middleware.",
+    "A list of optional client options (`opts...`)."
+   ],
+   "a": 2,
+   "w": "The function first calls `createClientConfig`, which returns the rate-limited and traced `*rest.Config`. This wrapped configuration is then passed to `kubeclient.NewForConfig` along with any additional options.",
+   "f": "cmd/internal/client.go"
+  },
+  {
+   "t": "m",
+   "q": "In `cmd/kyverno/main.go`, why are numerous client and package imports necessary?",
+   "o": [
+    "To satisfy the compiler's requirement for all potential resource types.",
+    "Because Kyverno needs to establish connectivity with various Kubernetes API resources (e.g., Admission, CoreV1).",
+    "Only to provide logging capabilities across different modules.",
+    "These imports are only used for documentation and do not affect runtime behavior."
+   ],
+   "a": 1,
+   "w": "The step notes state that importing numerous client libraries and informers is necessary to establish connectivity with the Kubernetes API server. This allows Kyverno to set up watchers for various resource types needed for validation.",
+   "f": "cmd/kyverno/main.go"
+  },
+  {
+   "t": "m",
+   "q": "If `enableConfigMapCaching` is false, what happens in the resolver setup process?",
+   "o": [
+    "The system panics because ConfigMaps are essential for policy evaluation.",
+    "It skips creating the informer factory and returns only the client-based resolver.",
+    "It defaults to using a global cache instead of namespaced caching.",
+    "It falls back to reading ConfigMaps directly from environment variables."
+   ],
+   "a": 1,
+   "w": "The code explicitly checks `if !enableConfigMapCaching` and returns only the `clientBasedResolver`. This means that if caching is disabled, the resolver relies solely on direct client API calls.",
+   "f": "cmd/internal/engine.go"
+  },
+  {
+   "t": "m",
+   "q": "What does `logger = logger.WithValues(\"name\", c.name)` achieve in the controller's Run method?",
+   "o": [
+    "It sets a global log level for all subsequent logging calls.",
+    "It attaches context-specific metadata (the controller name) to all logs generated by that instance.",
+    "It changes the output format from JSON to plain text.",
+    "It ensures that only debug messages are logged, ignoring info and warn."
+   ],
+   "a": 1,
+   "w": "The `WithValues` method is used in logging libraries (like logr) to attach key-value pairs (metadata) to the logger instance. This allows every log message generated by this specific controller run to be tagged with its name.",
+   "f": "cmd/internal/controller.go"
+  },
+  {
+   "t": "f",
+   "q": "According to the step notes, what is the purpose of using a wait group (`wg`) when starting the controller's main processing loop?",
+   "b": "It ensures that the core logic runs asynchronously in a background goroutine, preventing the application startup or main thread from blocking.",
+   "f": "cmd/internal/controller.go"
+  },
+  {
+   "t": "f",
+   "q": "When initializing `NewConfigMapResolver`, what two types of resolvers are combined to ensure robust data access for policy evaluation?",
+   "b": "A client-based resolver (for live API interaction) and an informer-based resolver (for cached resource details).",
+   "f": "cmd/internal/engine.go"
+  },
+  {
+   "t": "f",
+   "q": "What is the standardized format guaranteed by `ResourceSpec.String()`?",
+   "b": "A string formed by joining APIVersion, Kind, Namespace, and Name separated by slashes (e.g., api/v1/namespace/resource).",
+   "f": "api/kyverno/resource_spec_types.go"
+  }
+ ],
+ "explain": [
+  [
+   "Explain the overall flow of API request handling, starting from initiation to policy evaluation.",
+   [
+    "Initiation involves importing many client libraries and informers to set up watchers for various K8s resources.",
+    "The controller intercepts requests (Webhook Interception) using a background goroutine pattern.",
+    "Context extraction ensures all subsequent API calls are instrumented with tracing/OpenTelemetry for observability.",
+    "Policy evaluation uses a combined resolver (client + informer cache) to reliably access ConfigMap data.",
+    "Finally, the resource is given a canonical string representation for unique identification."
+   ]
+  ],
+  [
+   "Describe how Kyverno ensures reliable and observable interactions with the Kubernetes API server.",
+   [
+    "Observability is achieved by wrapping the base REST configuration using `tracing.Transport` and OpenTelemetry filters, ensuring all calls are monitored.",
+    "Reliable data access for policy evaluation is guaranteed by combining two resolver types: a client-based approach (live state) and an informer-based cache (fast reads).",
+    "The controller's execution pattern uses wait groups to manage background processing without blocking startup.",
+    "Resource identification relies on a standardized string format that combines APIVersion, Kind, Namespace, and Name."
+   ]
+  ]
+ ],
+ "evidence": {
+  "steps": [
+   {
+    "file": "cmd/kyverno/main.go",
+    "quote": "\"k8s.io/apimachinery/pkg/runtime\""
+   },
+   {
+    "file": "cmd/internal/controller.go",
+    "quote": "c.controller.Run(ctx, c.workers)"
+   },
+   {
+    "file": "cmd/internal/client.go",
+    "quote": "return tracing.Transport(base, otelhttp.WithFilter(tracing.RequestFilterIsInSpan))"
+   },
+   {
+    "file": "cmd/internal/engine.go",
+    "quote": "configMapResolver, err := engineapi.NewNamespacedResourceResolver(informerBasedResolver, clientBasedResolver)"
+   },
+   {
+    "file": "cmd/internal/engine.go",
+    "quote": "configMapResolver, err := engineapi.NewNamespacedResourceResolver(informerBasedResolver, clientBasedResolver)"
+   },
+   {
+    "file": "api/kyverno/resource_spec_types.go",
+    "quote": "return strings.Join([]string{s.APIVersion, s.Kind, s.Namespace, s.Name}, \"/\")"
+   },
+   {
+    "file": "cmd/internal/logging.go",
+    "quote": "checkErr(logging.Setup(loggingFormat, loggingTsFormat, logLevel, disableLogColor), \"failed to setup logger\")"
+   }
+  ],
+  "cards": [
+   {
+    "file": "cmd/internal/client.go",
+    "quote": "return tracing.Transport(base, otelhttp.WithFilter(tracing.RequestFilterIsInSpan))"
+   },
+   {
+    "file": "cmd/internal/controller.go",
+    "quote": "c.controller.Run(ctx, c.workers)"
+   },
+   {
+    "file": "cmd/internal/engine.go",
+    "quote": "configMapResolver, err := engineapi.NewNamespacedResourceResolver(informerBasedResolver, clientBasedResolver)"
+   },
+   {
+    "file": "api/kyverno/resource_spec_types.go",
+    "quote": "return strings.Join([]string{s.APIVersion, s.Kind, s.Namespace, s.Name}, \"/\")"
+   },
+   {
+    "file": "cmd/internal/client.go",
+    "quote": "checkError(logger, err, \"failed to create rest client configuration\")"
+   },
+   {
+    "file": "cmd/internal/client.go",
+    "quote": "client, err := kubeclient.NewForConfig(createClientConfig(logger, rateLimitQPS, rateLimitBurst), opts...)"
+   },
+   {
+    "file": "cmd/kyverno/main.go",
+    "quote": "k8s.io/apimachinery/pkg/runtime"
+   },
+   {
+    "file": "cmd/internal/engine.go",
+    "quote": "return clientBasedResolver"
+   },
+   {
+    "file": "cmd/internal/controller.go",
+    "quote": "logger = logger.WithValues(\"name\", c.name)"
+   },
+   {
+    "file": "cmd/internal/controller.go",
+    "quote": "wg.Start(func() {"
+   },
+   {
+    "file": "cmd/internal/engine.go",
+    "quote": "configMapResolver, err := engineapi.NewNamespacedResourceResolver(informerBasedResolver, clientBasedResolver)"
+   },
+   {
+    "file": "api/kyverno/resource_spec_types.go",
+    "quote": "return strings.Join([]string{s.APIVersion, s.Kind, s.Namespace, s.Name}, \"/\")"
+   }
+  ]
+ },
+ "model": {
+  "endpoint": "http://localhost:1234/v1",
+  "name": "google/gemma-4-e4b",
+  "digest": ""
+ },
+ "generated": "2026-12-19T08:01:14Z"
+}

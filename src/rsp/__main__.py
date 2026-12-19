@@ -35,7 +35,7 @@ def cmd_make(a: argparse.Namespace) -> int:
     repo_name = urlparse(a.url).path.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
     pid = a.id or _slug(repo_name)
     dest = Path(a.cache).expanduser() / f"{pid}-{_slug(a.ref or 'head')[:12]}"
-    print(f"Cloning {a.url} into {dest} (read-only, nothing is run)…")
+    print(f"Cloning {a.url} into {dest} (read-only, nothing is run)...")
     root, sha = clone(a.url, a.ref, dest)
     chat = Chat(a.endpoint, a.model, api_key=a.api_key, json_mode=not a.no_json_mode)
     meta = {"id": pid, "name": a.name or repo_name, "url": a.url, "commit": sha}

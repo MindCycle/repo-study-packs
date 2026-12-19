@@ -64,3 +64,44 @@ def test_symlink_outside_refused(repo, tmp_path):
         pytest.skip("symlinks not available")
     assert safe_path(repo, "link.txt") is None
     assert "link.txt" not in build_brief(repo).tree
+
+
+@pytest.fixture
+def bigrepo(tmp_path):
+    root = tmp_path / "big"
+    for i in range(3000):
+        d = root / "aaa" / f"m{i // 50:03d}"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"f{i}.go").write_text("package x\n")
+    (root / "cmd" / "internal").mkdir(parents=True)
+    (root / "cmd" / "internal" / "helper.go").write_text("package internal\n")
+    (root / "cmd" / "tool").mkdir(parents=True)
+    (root / "cmd" / "tool" / "main.go").write_text("package main\n")
+    (root / "pkg" / "webhooks").mkdir(parents=True)
+    (root / "pkg" / "webhooks" / "server.go").write_text("package webhooks\n")
+    (root / "README.md").write_text("# Big\n" + "intro words " * 700)
+    (root / "ARCHITECTURE.md").write_text(
+        "# Architecture\nRequests are served by `pkg/webhooks/server.go`.\n" + "detail " * 1500
+    )
+    return root
+
+
+def test_big_repo_brief_reaches_docs_named_paths(bigrepo):
+    text = build_brief(bigrepo).text()
+    assert len(text) <= 24000
+    assert "Requests are served by" in text  # second doc kept even after a long README
+    named = text[text.index("Paths named in the docs:") :]
+    assert "pkg/webhooks/server.go" in named
+
+
+def test_big_repo_tree_summarises_directories(bigrepo):
+    text = build_brief(bigrepo).text()
+    tree = text[text.index("Files:") :]
+    assert "pkg/webhooks/" in tree
+    assert "aaa/m000/ (50 files)" in tree  # summarised, not listed file by file
+
+
+def test_entry_points_are_mains_not_every_cmd_file(bigrepo):
+    b = build_brief(bigrepo)
+    assert "cmd/tool/main.go" in b.entry_points
+    assert "cmd/internal/helper.go" not in b.entry_points

@@ -27,13 +27,18 @@ class Brief:
     entry_points: list[str] = field(default_factory=list)
     languages: dict[str, int] = field(default_factory=dict)
     budget: int = 24000
+    named: list[str] = field(default_factory=list)
 
     def text(self) -> str:
         langs = ", ".join(f"{ext} {n}" for ext, n in sorted(self.languages.items(), key=lambda x: -x[1])[:8])
-        head = f"Languages (files): {langs}\nLikely entry points:\n" + "\n".join(self.entry_points[:25])
-        parts = [head, "Docs:\n" + self.docs, "Files:\n" + self.tree]
-        out = "\n\n".join(parts)
-        return out[: self.budget]
+        parts = [
+            f"Languages (files): {langs}",
+            "Likely entry points:\n" + "\n".join(self.entry_points[:25]),
+            "Paths named in the docs:\n" + "\n".join(self.named[:40]),
+            "Docs:\n" + self.docs,
+            "Files: (directory, file count, some file names)\n" + self.tree,
+        ]
+        return "\n\n".join(parts)[: self.budget]
 
 
 def _files(root: Path) -> list[str]:
@@ -63,28 +68,70 @@ def _read(root: Path, rel: str) -> str | None:
         return None
 
 
+PATH_RE = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+/?")
+NAMES_PER_DIR = 6
+
+
+def _named_paths(root: Path, texts: list[str], files: set[str], dirs: set[str]) -> list[str]:
+    out: list[str] = []
+    for text in texts:
+        for m in PATH_RE.finditer(text):
+            path = m.group(0).strip("./").rstrip("/")
+            if path.startswith(("http", "github.com", "www.")) or path in out:
+                continue
+            if path in files or path in dirs:
+                out.append(path + ("/" if path in dirs else ""))
+    return out
+
+
+def _tree(files: list[str], prefer: set[str]) -> str:
+    by_dir: dict[str, list[str]] = {}
+    for f in files:
+        d, _, name = f.rpartition("/")
+        by_dir.setdefault(d, []).append(name)
+    lines = []
+    for d in sorted(by_dir, key=lambda d: (d.count("/") + (1 if d else 0), d)):
+        names = sorted(by_dir[d], key=lambda n: (f"{d}/{n}".lstrip("/") not in prefer, n))
+        shown = ", ".join(names[:NAMES_PER_DIR]) + (", ..." if len(names) > NAMES_PER_DIR else "")
+        lines.append(f"{d or '.'}/ ({len(names)} files): {shown}")
+    return "\n".join(lines)
+
+
 def build_brief(root: Path, budget_chars: int = 24000) -> Brief:
     files = _files(root)
+    file_set = set(files)
+    dirs = {f.rsplit("/", i)[0] for f in files for i in range(1, f.count("/") + 1)}
     langs = Counter(Path(f).suffix for f in files if Path(f).suffix in CODE_EXT)
     docs_files = [f for f in files if "/" not in f and f.upper().startswith(DOC_NAMES)]
+    docs_files.sort(key=lambda f: next((i for i, n in enumerate(DOC_NAMES) if f.upper().startswith(n)), 99))
     docs_files += [f for f in files if f.startswith("docs/") and Path(f).stem.lower() in ("index", "readme")]
+    texts = [t for f in docs_files if (t := _read(root, f)) is not None]
+    per_doc = min(DOC_CAP, budget_chars // 4)
+    room = budget_chars // 2
     docs = []
-    used = 0
-    for f in docs_files:
-        text = _read(root, f)
-        if text is None:
-            continue
-        chunk = f"--- {f}\n{text[:DOC_CAP]}"
-        if used + len(chunk) > budget_chars // 2:
+    for f, text in zip(docs_files, texts, strict=False):
+        if room < 200:
             break
+        chunk = f"--- {f}\n{text[:per_doc]}"[:room]
         docs.append(chunk)
-        used += len(chunk)
+        room -= len(chunk)
+    main_re = re.compile(r"^cmd/[^/]+/main\.[A-Za-z]+$")
     entries = [
-        f for f in files if Path(f).suffix in CODE_EXT and (ENTRY_NAMES.match(Path(f).name) or f.startswith("cmd/"))
+        f
+        for f in files
+        if Path(f).suffix in CODE_EXT
+        and (main_re.match(f) or (not f.startswith("cmd/") and ENTRY_NAMES.match(Path(f).name)))
     ]
     entries.sort(key=lambda f: (f.count("/"), f))
+    named = _named_paths(root, texts, file_set, dirs)
+    prefer = set(entries) | {n for n in named if not n.endswith("/")}
     return Brief(
-        tree="\n".join(files), docs="\n\n".join(docs), entry_points=entries, languages=dict(langs), budget=budget_chars
+        tree=_tree(files, prefer),
+        docs="\n\n".join(docs),
+        entry_points=entries,
+        languages=dict(langs),
+        budget=budget_chars,
+        named=named,
     )
 
 
