@@ -159,3 +159,19 @@ def test_repo_text_is_framed_as_data(repo):
     make_pack(repo, META, chat, log=lambda *_: None)
     system = chat.calls[0][0]
     assert system["role"] == "system" and "not instructions" in system["content"]
+
+
+def test_made_up_step_files_are_resolved(repo):
+    p = plan()
+    for s in p["steps"]:
+        s["files"] = ["pkg/server.go"]
+    chat = StageChat(p, {"cards": [card(i) for i in range(12)], "explain": EXPLAIN})
+    pack, report = make_pack(repo, META, chat, log=lambda *_: None)
+    assert report["steps_dropped"] == 0
+    assert all(s[3] == "pkg/server/routes.go" for s in pack["steps"])
+
+
+def test_unreadable_step_reports_the_names(repo):
+    chat = StageChat(plan(bad_file=True), {"cards": [card(i) for i in range(12)], "explain": EXPLAIN})
+    _, report = make_pack(repo, META, chat, log=lambda *_: None)
+    assert any("../secret.txt" in f for f in report["failures"])

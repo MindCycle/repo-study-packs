@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from rsp.repomap import build_brief, excerpt, safe_path
+from rsp.repomap import build_brief, excerpt, resolve_path, safe_path
 
 MINI = Path(__file__).parent / "fixtures" / "minirepo"
 
@@ -105,3 +105,27 @@ def test_entry_points_are_mains_not_every_cmd_file(bigrepo):
     b = build_brief(bigrepo)
     assert "cmd/tool/main.go" in b.entry_points
     assert "cmd/internal/helper.go" not in b.entry_points
+
+
+def test_resolve_exact_file(repo):
+    assert resolve_path(repo, "pkg/server/routes.go") == ["pkg/server/routes.go"]
+
+
+def test_resolve_directory(repo):
+    assert resolve_path(repo, "pkg/server") == ["pkg/server/routes.go"]
+    assert resolve_path(repo, "pkg/server/") == ["pkg/server/routes.go"]
+
+
+def test_resolve_made_up_file_named_after_directory(repo):
+    assert resolve_path(repo, "pkg/server.go") == ["pkg/server/routes.go"]
+
+
+def test_resolve_unique_basename(repo):
+    assert resolve_path(repo, "server/routes.go") == ["pkg/server/routes.go"]
+    assert resolve_path(repo, "routes.go") == ["pkg/server/routes.go"]
+
+
+def test_resolve_refuses_outside_and_unknown(repo, tmp_path):
+    (tmp_path / "secret.go").write_text("package secret\n")
+    assert resolve_path(repo, "../secret.go") == []
+    assert resolve_path(repo, "nothing/here.go") == []

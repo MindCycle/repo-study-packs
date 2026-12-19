@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from rsp import prompts
-from rsp.check import FORMAT, LIMITS, check_card, check_pack, check_quotes, normalise, quote_found, safe_path
+from rsp.check import FORMAT, LIMITS, check_card, check_pack, check_quotes, normalise, quote_found
 from rsp.layout import layout
 from rsp.llm import ChatLike, ask_json
-from rsp.repomap import build_brief, excerpt
+from rsp.repomap import build_brief, excerpt, resolve_path
 
 STEP_BUDGET = 12000
 CARDS_BUDGET = 20000
@@ -35,10 +35,11 @@ def _clip(s: Any, n: int) -> str:
 
 
 def _readable(root: Path, files: Any) -> list[str]:
-    out = []
+    out: list[str] = []
     for f in files if isinstance(files, list) else []:
-        if isinstance(f, str) and (p := safe_path(root, f)) is not None and p.is_file() and f not in out:
-            out.append(f)
+        for real in resolve_path(root, f):
+            if real not in out:
+                out.append(real)
     return out[:MAX_FILES_PER_STEP]
 
 
@@ -153,7 +154,7 @@ def make_pack(root: Path, meta: dict, chat: ChatLike, log: Callable[..., None] =
         files = _readable(root, s.get("files"))
         if not files:
             report["steps_dropped"] += 1
-            report["failures"].append(f"step {i + 1} ({title}): no readable files named")
+            report["failures"].append(f"step {i + 1} ({title}): no readable files among {s.get('files')}")
             continue
         symbols = [x for x in s.get("symbols") or [] if isinstance(x, str)][:4] or [None]
         chunks: list[str] = []

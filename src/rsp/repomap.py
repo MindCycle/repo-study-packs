@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from pathlib import Path
+from functools import lru_cache
+from pathlib import Path, PurePosixPath
 
 from rsp.check import safe_path
 
-__all__ = ["Brief", "build_brief", "excerpt", "safe_path"]
+__all__ = ["Brief", "build_brief", "excerpt", "resolve_path", "safe_path"]
 
 SKIP_DIRS = {".git", "vendor", "node_modules", "third_party", "testdata", "dist", "build", ".github", "__pycache__"}
 MAX_FILE = 1_000_000
@@ -133,6 +134,48 @@ def build_brief(root: Path, budget_chars: int = 24000) -> Brief:
         budget=budget_chars,
         named=named,
     )
+
+
+PREFERRED = ("handler", "engine", "compiler", "server", "main", "routes", "controller", "policy", "validate", "service")
+
+
+@lru_cache(maxsize=8)
+def _index(root: str) -> tuple[str, ...]:
+    return tuple(_files(Path(root)))
+
+
+def _rank(f: str) -> tuple[bool, str]:
+    stem = PurePosixPath(f).stem.lower()
+    return (not any(stem.startswith(p) for p in PREFERRED), f)
+
+
+def _dir_files(files: tuple[str, ...], d: str, limit: int) -> list[str]:
+    code = [f for f in files if Path(f).suffix in CODE_EXT]
+    direct = [f for f in code if f.rpartition("/")[0] == d]
+    if not direct:  # nothing directly inside: look one level down, preferred names only
+        direct = [f for f in code if f.rpartition("/")[0].rpartition("/")[0] == d and not _rank(f)[0]]
+    return sorted(direct, key=_rank)[:limit]
+
+
+def resolve_path(root: Path, rel: str, limit: int = 2) -> list[str]:
+    """Map a path the model named to real files inside root: exact file, directory, a file named after a
+    directory (pkg/x.go for pkg/x/), or a unique file-name match. Never anything outside root."""
+    if not isinstance(rel, str):
+        return []
+    rel = rel.strip().strip("`").removeprefix("./").rstrip("/")
+    if safe_path(root, rel) is None:
+        return []
+    files = _index(str(Path(root).resolve()))
+    if rel in files:
+        return [rel]
+    is_dir = lambda d: any(f.startswith(d + "/") for f in files)  # noqa: E731
+    if is_dir(rel):
+        return _dir_files(files, rel, limit)
+    stem = PurePosixPath(rel)
+    if stem.suffix and is_dir(str(stem.with_suffix(""))):
+        return _dir_files(files, str(stem.with_suffix("")), limit)
+    matches = [f for f in files if f.endswith("/" + rel)]
+    return matches if len(matches) == 1 else []
 
 
 def _def_pattern(symbol: str) -> re.Pattern[str]:
