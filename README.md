@@ -46,7 +46,26 @@ The pack format (`rsp-pack/1`) is described in [docs/superpowers/plans/2026-12-1
 
 ## Results
 
-To be filled in from the Kyverno comparison run.
+Kyverno at commit `dbd8a79`, compared with a hand-written pack for the same commit
+([evidence/kyverno-reference.json](evidence/kyverno-reference.json)). Model: `google/gemma-4-e4b` in LM Studio,
+32k context, on an 8 GB laptop GPU. Each run took about 6 minutes.
+
+| Run | What changed before it | Outcome |
+|---|---|---|
+| 1 | — | Valid pack, every quote real, **but about the wrong thing**: start-up imports, tracing and logging. 0 files shared with the reference. The repo summary had listed 4,963 files A–Z and was cut off before `pkg/`. |
+| 2 | Summary lists directories shallow-first, keeps every doc, lists paths the docs name | Right flow planned, but 5 of 7 steps named files that don't exist (`pkg/cel/policies/vpol.go` for the folder `vpol/`). Failed: too few steps. |
+| 3 | Made-up paths resolve to the real folder or a unique file name | 5 steps passed; 2 named no files. Failed: too few steps. |
+| 4 | The plan is asked again when too few steps name real files | All 7 steps passed; explain prompts came back in another shape. Failed. |
+| 5 | Explain prompts accepted as objects too | **Valid pack:** 7 steps, 12 cards, 2 explain prompts, every quote found in its file. 1 card was dropped and replaced on retry. Shares 1 of 15 files with the reference (`pkg/webhooks/server.go`). |
+
+**What the checks prove, and what they don't.** Every quote in a finished pack is real code from the named file. That
+stops invented code, but not a step whose text drifts from its title: in run 5, two steps explain the same small helper
+(`WithResponses`) under different titles, and one card's answer (`spec.properties`) is wrong. That is why
+`rsp review` exists; the keep rate after review is the honest quality number and will be added here.
+
+**What it says about the model.** A 4B model on an 8 GB GPU finds the right flow once it can see the right files, but its
+explanations stay shallow. The pipeline accepts any OpenAI-compatible endpoint, so a larger local model is the next thing
+to try.
 
 ## Development
 

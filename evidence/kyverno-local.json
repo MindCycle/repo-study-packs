@@ -1,0 +1,410 @@
+{
+ "format": "rsp-pack/1",
+ "id": "kyverno-local",
+ "name": "Kyverno (local)",
+ "short": "Webhook Flow",
+ "url": "https://github.com/kyverno/kyverno",
+ "blob": "https://github.com/kyverno/kyverno/blob/dbd8a791fe9a0baed8840255d1ad8308753c3a94/",
+ "commit": "dbd8a791fe9a0baed8840255d1ad8308753c3a94",
+ "sub": "This flow describes how Kyverno intercepts Kubernetes API requests to enforce policies, which is its core function for validation and mutation.",
+ "h": 345,
+ "nodes": [
+  [
+   "api_server",
+   20,
+   20,
+   "Kube API Server",
+   "Receives user resourc…"
+  ],
+  [
+   "webhook_server",
+   190,
+   20,
+   "Webhook Server",
+   "Kyverno's entry point…"
+  ],
+  [
+   "policy_handler",
+   380,
+   20,
+   "Policy Handler Lo…",
+   "Determines which poli…"
+  ],
+  [
+   "resource_obj",
+   570,
+   20,
+   "Resource Object",
+   "The object being vali…"
+  ],
+  [
+   "cel_engine",
+   570,
+   105,
+   "CEL Engine",
+   "Evaluates policies us…"
+  ],
+  [
+   "policy_rules",
+   570,
+   190,
+   "Policy Rules (CRD)",
+   "The defined Kyverno p…"
+  ],
+  [
+   "admission_review",
+   570,
+   275,
+   "AdmissionReview",
+   "Standard K8s object f…"
+  ]
+ ],
+ "edges": [
+  [
+   "api_server",
+   "webhook_server",
+   "Intercept Request"
+  ],
+  [
+   "webhook_server",
+   "policy_handler",
+   "Process AdmissionReview"
+  ],
+  [
+   "policy_handler",
+   "resource_obj",
+   "Pass Resource Data"
+  ],
+  [
+   "policy_handler",
+   "policy_rules",
+   "Load Applicable Policies"
+  ],
+  [
+   "policy_rules",
+   "cel_engine",
+   "Execute Evaluation"
+  ],
+  [
+   "resource_obj",
+   "cel_engine",
+   "Provide Context Data"
+  ],
+  [
+   "cel_engine",
+   "admission_review",
+   "Return Decision (Allow/…"
+  ]
+ ],
+ "steps": [
+  [
+   [
+    "api_server",
+    "webhook_server"
+   ],
+   "1. API Request Interception",
+   "This step involves setting up the necessary infrastructure to intercept Kubernetes API requests, which is crucial for policy enforcement. The code imports numerous packages related to webhooks and admission control, such as `webhookcontroller` and various resource-specific handlers. This setup allows Kyverno to act as a gatekeeper, validating or modifying resources before they are persisted in the cluster.",
+   "cmd/kyverno/main.go"
+  ],
+  [
+   [
+    "webhook_server",
+    "policy_handler"
+   ],
+   "2. Webhook Server Receives Request",
+   "The server initializes an HTTP router using `httprouter` within the `NewServer` function. This setup is crucial because it defines specific endpoints that will receive incoming webhook requests from Kubernetes. By routing these requests, the system ensures that different types of webhooks (like validation or admission) are correctly directed to their respective processing logic.",
+   "pkg/webhooks/server.go"
+  ],
+  [
+   [
+    "policy_handler",
+    "resource_obj"
+   ],
+   "3. Identify Resource and Action",
+   "The `WithResponses` function is responsible for consolidating multiple potential rule outcomes into a clean slice of results. It iterates through the provided list of rule responses, ensuring that only non-nil pointers are collected and returned. This filtering process prevents errors by discarding any missing or null response data before returning the final set of valid results.",
+   "pkg/engine/handlers/handler.go"
+  ],
+  [
+   [
+    "policy_handler",
+    "policy_rules"
+   ],
+   "4. Load Applicable Policies",
+   "This step loads the CustomResourceDefinition for MutatingPolicies, establishing the structure for defining policy rules. These policies specify the desired behavior that Kubernetes should apply when processing incoming API requests. The schema dictates how users must define their mutation requirements within the `MutatingPolicySpec`.",
+   "config/crds/policies.kyverno.io/policies.kyverno.io_mutatingpolicies.yaml"
+  ],
+  [
+   [
+    "resource_obj",
+    "cel_engine"
+   ],
+   "5. Context Preparation for CEL",
+   "The `WithResponses` function processes multiple potential rule responses passed as arguments. It iterates through these inputs, collecting only those that are not nil into a new slice. This ensures that the resulting list contains only valid and usable response objects for subsequent processing steps.",
+   "pkg/engine/handlers/handler.go"
+  ],
+  [
+   [
+    "policy_rules",
+    "cel_engine"
+   ],
+   "6. Policy Evaluation (CEL)",
+   "This step uses the `Compile` function to convert a raw CEL expression string into an Abstract Syntax Tree (`cel.Ast`). This process validates the policy syntax against the provided environment, ensuring the policy is well-formed before execution. If any compilation errors are found during this check, the function returns an error, preventing invalid policies from being evaluated.",
+   "pkg/cel/compiler/compile.go"
+  ],
+  [
+   [
+    "cel_engine",
+    "admission_review"
+   ],
+   "7. Return Decision to API Server",
+   "The `NewServer` function initializes the HTTP router to set up various webhook endpoints. Although the specific decision return logic is not visible, the server structure handles routing for validation requests. For example, one configured endpoint validates metadata only, ensuring that targets outside the policy trigger scope are still processed by the API.",
+   "pkg/webhooks/server.go"
+  ]
+ ],
+ "cards": [
+  {
+   "t": "m",
+   "q": "If a webhook server receives multiple rule responses (some nil) during processing, what is the primary function of `WithResponses`?",
+   "o": [
+    "It automatically merges all non-nil results into a single list.",
+    "It throws an error if any response pointer is null.",
+    "It filters out all nil pointers and returns only valid responses.",
+    "It discards the first response encountered."
+   ],
+   "a": 2,
+   "w": "The `WithResponses` function iterates through a variadic list of rule responses (`rrs`). It explicitly checks if each pointer is non-nil (`if rr != nil`) before appending it to the output slice. This ensures that only valid, usable response objects are returned.",
+   "f": "pkg/engine/handlers/handler.go"
+  },
+  {
+   "t": "m",
+   "q": "When Kyverno compiles a CEL expression using `Compile`, what is the immediate consequence if the syntax is invalid?",
+   "o": [
+    "The function returns an empty Abstract Syntax Tree (AST).",
+    "It logs a warning and proceeds with default values.",
+    "It returns nil for the AST and populates an error object.",
+    "It attempts to fix the syntax automatically before returning."
+   ],
+   "a": 2,
+   "w": "The `Compile` function checks for compilation errors using `iss.Err()`. If an error exists (meaning the expression is malformed), it returns nil for the AST and propagates the specific error object, preventing execution.",
+   "f": "pkg/cel/compiler/compile.go"
+  },
+  {
+   "t": "m",
+   "q": "In `NewServer`, what component is initialized to handle incoming webhook requests from the Kubernetes API server?",
+   "o": [
+    "A standard Go HTTP client.",
+    "An internal message queue system.",
+    "The `httprouter` package.",
+    "A dedicated gRPC service."
+   ],
+   "a": 2,
+   "w": "The `NewServer` function initializes an instance of `httprouter`. This router is essential because it defines the specific HTTP endpoints (routes) that will receive and direct incoming webhook requests from Kubernetes.",
+   "f": "pkg/webhooks/server.go"
+  },
+  {
+   "t": "m",
+   "q": "When defining a MutatingPolicy, which field specifies the desired behavior that Kyverno should apply to incoming API requests?",
+   "o": [
+    "apiVersion",
+    "metadata",
+    "spec.auditAnnotations",
+    "spec.properties"
+   ],
+   "a": 3,
+   "w": "According to the schema definition for MutatingPolicy, the `description` explicitly states: 'MutatingPolicySpec is the specification of the desired behavior of the MutatingPolicy.' This points directly to the `spec` block.",
+   "f": "config/crds/policies.kyverno.io/policies.kyverno.io_mutatingpolicies.yaml"
+  },
+  {
+   "t": "m",
+   "q": "If a webhook endpoint only validates metadata, what does this ensure regarding policy enforcement?",
+   "o": [
+    "That all resources must have specific labels.",
+    "That targets outside the policy trigger scope are still processed by the API.",
+    "That mutation policies are always bypassed.",
+    "That the request fails if no explicit resource type is mentioned."
+   ],
+   "a": 1,
+   "w": "The comment in `pkg/webhooks/server.go` notes that this specific endpoint validates metadata only, which guarantees that even resources not explicitly covered by a policy trigger scope are still processed correctly by the API.",
+   "f": "pkg/webhooks/server.go"
+  },
+  {
+   "t": "m",
+   "q": "What is the purpose of using `controllerutils.DeleteCollectionClient` for clients like `mwcClient` and `vwcClient`?",
+   "o": [
+    "To ensure that all resources are deleted immediately upon policy violation.",
+    "To manage the lifecycle of collections used by controllers to interact with Kubernetes APIs.",
+    "It is only used for read-only operations, preventing accidental writes.",
+    "It handles the complex logic of admission request interception."
+   ],
+   "a": 1,
+   "w": "These clients are passed into `NewServer` and represent tools (`controllerutils`) used by various controllers (like mutating/validating webhooks) to interact with Kubernetes resources. They manage how these components operate within the cluster's control flow.",
+   "f": "pkg/webhooks/server.go"
+  },
+  {
+   "t": "m",
+   "q": "When processing multiple rule responses, what happens if the resulting list of valid responses is empty?",
+   "o": [
+    "The function panics because no results were found.",
+    "It returns a slice containing only `nil` pointers.",
+    "It returns an empty slice (`[]engineapi.RuleResponse{}`).",
+    "It returns `nil`, signaling that no valid responses were collected."
+   ],
+   "a": 3,
+   "w": "The function explicitly checks if the resulting output slice is empty (`if len(out) == 0`). If it is, it returns `nil` (line 15), which is a standard way in Go to signal that no results were processed or found.",
+   "f": "pkg/engine/handlers/handler.go"
+  },
+  {
+   "t": "m",
+   "q": "If a user defines an audit annotation key in `MutatingPolicySpec`, what must be true about that key's uniqueness?",
+   "o": [
+    "It must match the resource name of the policy.",
+    "It must be unique across all Kubernetes namespaces.",
+    "The combination of the policy name and the key must be unique within the audit event.",
+    "It can only contain alphanumeric characters."
+   ],
+   "a": 2,
+   "w": "The documentation states that if multiple annotations use the same key, 'the first annotation written with the key will be included in the audit event and all subsequent annotations with the same key will be discarded.' This emphasizes uniqueness within the context of the policy name.",
+   "f": "config/crds/policies.kyverno.io/policies.kyverno.io_mutatingpolicies.yaml"
+  },
+  {
+   "t": "m",
+   "q": "What architectural pattern is evident from the numerous imports in `cmd/kyverno/main.go`?",
+   "o": [
+    "The application relies heavily on a single, monolithic processing loop.",
+    "It uses specialized controllers and handlers for different Kubernetes resources and functions.",
+    "All policy logic is contained within a single global context store.",
+    "It only supports validation webhooks and ignores mutations."
+   ],
+   "a": 1,
+   "w": "The extensive list of imports (e.g., `admissionpolicy`, `webhookcontroller`, `vpolengine`, `mpolcompiler`) shows that Kyverno is modular, dedicating specific packages/controllers to handle different resource types and policy execution paths.",
+   "f": "cmd/kyverno/main.go"
+  },
+  {
+   "t": "f",
+   "q": "What is the purpose of `WithResponses` in policy handling?",
+   "b": "To filter a variadic list of potential rule responses, ensuring that only non-nil pointers are collected and returned as valid results.",
+   "f": "pkg/engine/handlers/handler.go"
+  },
+  {
+   "t": "f",
+   "q": "What function is responsible for converting a raw CEL expression string into an Abstract Syntax Tree (AST) and validating its syntax?",
+   "b": "The `Compile` function, which uses the underlying cel-go library to perform compilation and validation against the provided environment.",
+   "f": "pkg/cel/compiler/compile.go"
+  },
+  {
+   "t": "f",
+   "q": "What is the role of `httprouter` in Kyverno's webhook server setup?",
+   "b": "It initializes and manages the HTTP router (`mux`) used by `NewServer`, defining specific endpoints that correctly direct incoming webhook requests (validation, admission, etc.) to their respective processing logic.",
+   "f": "pkg/webhooks/server.go"
+  }
+ ],
+ "explain": [
+  [
+   "Explain the overall flow when a Kubernetes API request hits Kyverno, detailing how webhooks and policy evaluation interact.",
+   [
+    "The process starts with the API server routing requests to Kyverno's webhook endpoints (Step 2).",
+    "Kyverno intercepts the request, identifies the resource/action, and loads applicable policies (Steps 1 & 4).",
+    "Policy rules are evaluated using CEL expressions. The compiler first validates syntax (Step 6).",
+    "Multiple rule responses are collected and filtered to ensure only valid results proceed (Steps 3 & 5).",
+    "Finally, the aggregated decision is returned to the API server for persistence or rejection (Step 7)."
+   ]
+  ],
+  [
+   "Describe the role of `WithResponses` in handling rule outcomes and why this filtering mechanism is necessary.",
+   [
+    "`WithResponses` aggregates results from multiple policy rules that might apply to a single request.",
+    "It iterates over all provided response pointers (`rrs`).",
+    "The core logic checks for null pointers (`if rr != nil`) because not every rule execution guarantees a successful, non-nil result object.",
+    "By filtering out `nil` values, the function ensures that only valid and usable data is passed downstream for final decision making."
+   ]
+  ]
+ ],
+ "evidence": {
+  "steps": [
+   {
+    "file": "cmd/kyverno/main.go",
+    "quote": "admissionutils \"github.com/kyverno/kyverno/pkg/utils/admission\""
+   },
+   {
+    "file": "pkg/webhooks/server.go",
+    "quote": "mux := httprouter.New()"
+   },
+   {
+    "file": "pkg/engine/handlers/handler.go",
+    "quote": "if rr != nil {"
+   },
+   {
+    "file": "config/crds/policies.kyverno.io/policies.kyverno.io_mutatingpolicies.yaml",
+    "quote": "description: MutatingPolicySpec is the specification of the desired behavior"
+   },
+   {
+    "file": "pkg/engine/handlers/handler.go",
+    "quote": "for _, rr := range rrs { if rr != nil { out = append(out, *rr) } }"
+   },
+   {
+    "file": "pkg/cel/compiler/compile.go",
+    "quote": "ast, iss := env.Compile(expr)"
+   },
+   {
+    "file": "pkg/webhooks/server.go",
+    "quote": "// This endpoint validates metadata only, including targets outside policy trigger scope."
+   }
+  ],
+  "cards": [
+   {
+    "file": "pkg/engine/handlers/handler.go",
+    "quote": "if rr != nil {"
+   },
+   {
+    "file": "pkg/cel/compiler/compile.go",
+    "quote": "ast, iss := env.Compile(expr)"
+   },
+   {
+    "file": "pkg/webhooks/server.go",
+    "quote": "mux := httprouter.New()"
+   },
+   {
+    "file": "config/crds/policies.kyverno.io/policies.kyverno.io_mutatingpolicies.yaml",
+    "quote": "description: MutatingPolicySpec is the specification of the desired behavior"
+   },
+   {
+    "file": "pkg/webhooks/server.go",
+    "quote": "// This endpoint validates metadata only, including targets outside policy trigger scope."
+   },
+   {
+    "file": "pkg/webhooks/server.go",
+    "quote": "mwcClient controllerutils.DeleteCollectionClient,"
+   },
+   {
+    "file": "pkg/engine/handlers/handler.go",
+    "quote": "if len(out) == 0 {"
+   },
+   {
+    "file": "config/crds/policies.kyverno.io/policies.kyverno.io_mutatingpolicies.yaml",
+    "quote": "The key is combined with the resource name of the ValidatingAdmissionPolicy to construct an audit annotation key: \"{ValidatingAdmissionPolicy name}/{key}\"."
+   },
+   {
+    "file": "cmd/kyverno/main.go",
+    "quote": "\"github.com/kyverno/kyverno/pkg/cel/policies/vpol/compiler\""
+   },
+   {
+    "file": "pkg/engine/handlers/handler.go",
+    "quote": "if rr != nil {"
+   },
+   {
+    "file": "pkg/cel/compiler/compile.go",
+    "quote": "ast, iss := env.Compile(expr)"
+   },
+   {
+    "file": "pkg/webhooks/server.go",
+    "quote": "mux := httprouter.New()"
+   }
+  ]
+ },
+ "model": {
+  "endpoint": "http://localhost:1234/v1",
+  "name": "google/gemma-4-e4b",
+  "digest": ""
+ },
+ "generated": "2026-12-19T08:25:53Z"
+}
